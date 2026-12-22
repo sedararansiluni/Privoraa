@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privora Security Warning</title>
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="warning.css"></head>
+<body><main>
+<div class="brandline"><img src="assets/logo.svg" alt="" width="30" height="30"><span>Privora Security Warning</span></div>
+<section class="panel" id="panel" aria-live="polite">
+  <svg class="shield" viewBox="0 0 24 24" width="56" height="56" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z" fill="currentColor" opacity=".2"/><path d="M12 7.5v5M12 15.6v.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+  <h1 id="title">Dangerous website blocked</h1>
+  <p class="lead">Privora stopped this page from loading. <strong>Do not enter passwords, payment details or any personal information</strong> on it.</p>
+  <dl>
+    <dt>Website</dt><dd id="url" class="url">—</dd>
+    <dt>Threat type</dt><dd id="type">—</dd>
+    <dt>Why it was blocked</dt><dd id="reason">—</dd>
+    <dt>Detected by</dt><dd id="source">—</dd>
+  </dl>
+  <div class="actions"><button class="btn primary" id="back">Return to safety</button></div>
+  <p class="fp">Think this is a mistake? <a href="#" id="fp">Review it in Settings</a>. Allowing a site is a deliberate step and is never done from this page.</p>
+</section>
+</main><script type="module" src="warning.js"></script></body></html>

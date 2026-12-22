@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Privora test page</title>
+<style>body{font:15px system-ui;max-width:720px;margin:30px auto;padding:0 16px;line-height:1.5}td,th{border-bottom:1px solid #ccc;padding:6px 10px;text-align:left}.b{color:#0a7a4b}.l{color:#b45309}code{background:#eee;padding:1px 5px;border-radius:4px}</style></head>
+<body>
+<h1>Privora test page</h1>
+<p>Open this file in Chrome (<code>file://</code>) with Privora enabled. Each row requests a harmless image from a well-known ad or tracker domain. <strong>Blocked</strong> means the request failed; compare with protection turned off, where most rows turn to <strong>Loaded</strong> or stay failed only if the server rejects the image. A failed request alone is not proof of blocking — confirm in the Privora dashboard.</p>
+<table id="t"><thead><tr><th>Type</th><th>URL</th><th>Result</th></tr></thead><tbody></tbody></table>
+<h2>Phishing warning (safe test)</h2>
+<p>These addresses are on Privora's built-in test list. They use the reserved <code>.example</code> TLD and never resolve, so nothing malicious is involved:</p>
+<ul><li><a href="http://privora-phishing-test.example/login">http://privora-phishing-test.example/login</a></li>
+<li><a href="http://privora-malware-test.example/">http://privora-malware-test.example/</a></li></ul>
+<script>
+const tests=[["Ad","https://pagead2.googlesyndication.com/pagead/1x1.gif"],["Ad","https://ad.doubleclick.net/ddm/1x1.gif"],["Ad","https://ib.adnxs.com/1x1.gif"],["Ad","https://c.amazon-adsystem.com/1x1.gif"],["Tracker","https://www.google-analytics.com/collect?v=1&t=pageview"],["Tracker","https://sb.scorecardresearch.com/b?c1=2"],["Tracker","https://static.hotjar.com/1x1.gif"],["Tracker","https://bat.bing.com/action/0"],["Tracker","https://browser.sentry-cdn.com/7.114.0/bundle.min.js"],["Tracker","https://js.bugsnag.com/v7/bugsnag.min.js"]];
+const body=document.querySelector("#t tbody");
+for(const [type,url] of tests){const tr=body.insertRow();tr.insertCell().textContent=type;tr.insertCell().textContent=url;const r=tr.insertCell();r.textContent="Testing…";
+const img=new Image();img.onload=()=>{r.textContent="Loaded";r.className="l"};img.onerror=()=>{r.textContent="Blocked / failed";r.className="b"};img.src=url+(url.includes("?")?"&":"?")+"privora_test="+Date.now();}
+</script></body></html>

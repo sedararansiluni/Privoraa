@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privora Popup Guard Demo</title>
+    <style>
+      body {
+        max-width: 760px;
+        margin: 40px auto;
+        padding: 0 20px;
+        font-family: system-ui, sans-serif;
+        color: #172033;
+        background: #f8fafc;
+      }
+      section {
+        margin: 24px 0;
+        padding: 20px;
+        border: 1px solid #dbe3ef;
+        border-radius: 12px;
+        background: #fff;
+      }
+      button {
+        padding: 8px 12px;
+      }
+      #event-log {
+        min-height: 72px;
+        padding: 12px;
+        border-radius: 8px;
+        background: #eef3f8;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Privora Smart Popup Guard demo</h1>
+    <p>
+      Serve this page over local HTTP (for example, a local development server)
+      so the extension's HTTP content script can observe it. Clicking the link
+      below should create a normal trusted target="_blank" click event.
+    </p>
+
+    <section>
+      <p>
+        <a id="blank-link" href="https://example.com/" target="_blank" rel="noopener">
+          Open example.com in a new tab
+        </a>
+      </p>
+      <button type="button" id="do-nothing">Button that does nothing</button>
+      <p>
+        The following test opens a tab directly from JavaScript and is separate
+        from the normal target="_blank" link above:
+      </p>
+      <button type="button" id="test-js-popup">Test JavaScript Popup</button>
+      <p>
+        The built-in threat test destination below is harmless and reserved for
+        Privora's test list; it is not a real malicious website.
+      </p>
+      <button type="button" id="test-known-threat">Test Known Threat Classification</button>
+      <p>
+        This test waits 30 seconds for transient browser user activation to expire.
+        Chrome may block the delayed popup, but Privora should still record the
+        window_open observation if its observer is active.
+      </p>
+      <button type="button" id="test-no-user-activation">Test Popup Without User Activation</button>
+      <p>
+        This harmless simulation represents a legitimate external login/payment
+        popup interaction and is not a real OAuth authentication flow.
+      </p>
+      <button type="button" id="test-legitimate-login">Test Legitimate Login-Style Popup</button>
+    </section>
+
+    <section id="automatic-popup-test">
+      <h2>Automatic Popup Test</h2>
+      <p>
+        This separate test will automatically attempt to open
+        https://example.com/ after 5 seconds. Chrome may block the new tab.
+      </p>
+      <div id="automatic-popup-status" role="status" aria-live="polite">
+        Automatic popup attempt in 5 seconds.
+      </div>
+    </section>
+
+    <section>
+      <h2>Event log</h2>
+      <p>
+        This page only records its own click for demonstration. Privora may
+        separately record the trusted target="_blank" activation when Popup Guard
+        is enabled.
+      </p>
+      <div id="event-log" role="status" aria-live="polite">No link click recorded yet.</div>
+    </section>
+
+    <script>
+      document.getElementById("blank-link").addEventListener("click", (event) => {
+        document.getElementById("event-log").textContent =
+          "Target blank link clicked.\n" +
+          "event.isTrusted: " + event.isTrusted + "\n" +
+          "destination: " + event.currentTarget.href;
+      });
+
+      document.getElementById("test-js-popup").addEventListener("click", (event) => {
+        const log = document.getElementById("event-log");
+        const destination = "https://example.com/";
+        log.textContent +=
+          "\nTest type: window.open\n" +
+          "event.isTrusted: " + event.isTrusted + "\n" +
+          "Attempted destination: " + destination;
+        window.open("https://example.com/", "_blank");
+      });
+
+      document.getElementById("test-known-threat").addEventListener("click", (event) => {
+        const log = document.getElementById("event-log");
+        const destination = "https://privora-phishing-test.example/";
+        log.textContent +=
+          "\nTest type: known threat classification\n" +
+          "event.isTrusted: " + event.isTrusted + "\n" +
+          "Attempted destination: " + destination + "\n" +
+          "This reserved .example domain is a harmless built-in Privora test entry, not a real malicious website.";
+        window.open(destination, "_blank");
+      });
+
+      document.getElementById("test-no-user-activation").addEventListener("click", (event) => {
+        const log = document.getElementById("event-log");
+        const destination = "https://example.com/";
+        log.textContent +=
+          "\nTest type: window.open without user activation\n" +
+          "event.isTrusted: " + event.isTrusted + "\n" +
+          "Attempted destination: " + destination + "\n" +
+          "Waiting 30000 ms for browser user activation to expire.";
+        setTimeout(() => {
+          window.open(destination, "_blank");
+        }, 30000);
+      });
+
+      document.getElementById("test-legitimate-login").addEventListener("click", (event) => {
+        const log = document.getElementById("event-log");
+        const destination = "https://example.com/";
+        log.textContent +=
+          "\nTest type: legitimate login-style popup\n" +
+          "event.isTrusted: " + event.isTrusted + "\n" +
+          "Attempted destination: " + destination;
+        window.open(destination, "_blank");
+      });
+
+      const automaticStatus = document.getElementById("automatic-popup-status");
+      let automaticSeconds = 5;
+      const automaticCountdown = setInterval(() => {
+        automaticSeconds -= 1;
+        if (automaticSeconds > 0) {
+          automaticStatus.textContent =
+            "Automatic popup attempt in " + automaticSeconds + " seconds.";
+        } else {
+          clearInterval(automaticCountdown);
+        }
+      }, 1000);
+      setTimeout(() => {
+        automaticStatus.textContent =
+          "Automatic popup attempt starting now. Chrome may block the new tab.";
+        window.open("https://example.com/", "_blank");
+      }, 5000);
+    </script>
+  </body>
+</html>

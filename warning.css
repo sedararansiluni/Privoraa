@@ -1,0 +1,13 @@
+body{min-height:100vh;display:grid;place-items:center;background:radial-gradient(900px 500px at 50% -10%,#3a1630 0,transparent 60%),var(--bg)}
+main{width:min(640px,92vw);padding:24px 0}
+.brandline{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--muted);margin-bottom:14px}
+.panel{background:var(--card);border:1px solid #5a2440;border-top:4px solid var(--rose);border-radius:18px;padding:28px}
+.shield{color:var(--rose);margin-bottom:8px}
+h1{font-size:26px;margin-bottom:8px}.lead{margin-bottom:20px;font-size:15px}
+dl{margin:0 0 22px;display:grid;grid-template-columns:150px 1fr;gap:10px 14px;font-size:14px}
+dt{color:var(--muted)}dd{margin:0}
+.url{font-family:ui-monospace,Consolas,monospace;word-break:break-all;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.actions .btn{padding:11px 22px;font-size:15px}
+.fp{margin-top:18px;font-size:13px;color:var(--muted)}
+.panel.unverified{border-color:var(--line);border-top-color:var(--amber)}.panel.unverified .shield{color:var(--amber)}
+@media (max-width:520px){dl{grid-template-columns:1fr}}

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Privora · Statistics</title>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="dashboard.css" />
+  <link rel="stylesheet" href="phishing.css"></head>
+  <body>
+    <main>
+      <header class="head">
+        <img src="assets/logo.svg" alt="" width="40" height="40" />
+        <div>
+          <h1>Blocking statistics</h1>
+          <p class="muted" id="since"></p>
+        </div>
+        <div class="head-actions">
+          <a class="btn" href="settings.html">Settings</a
+          ><button class="btn danger" id="clear">Clear statistics</button>
+        </div>
+      </header>
+
+      <section class="card" aria-live="polite">
+        <h2>Protection status</h2>
+        <p id="protection-status" class="muted">Checking applied rules…</p>
+        <ul id="protection-errors" class="protection-errors"></ul>
+      </section>
+
+      <section class="card" id="phishing">
+<h2>Phishing protection</h2>
+<p class="muted">Addresses are checked on this device against enabled local threat feeds. A scan never opens the page or sends the address anywhere; no-match does not mean safe.</p>
+<form class="scan" id="scan-form"><input id="scan-url" aria-label="URL to scan" placeholder="Paste a suspicious URL" autocomplete="off" required><button class="btn primary">Scan URL</button></form>
+<div id="scan-result" class="scan-result" aria-live="polite"></div>
+<label><input type="checkbox" id="ph-search"> Show warnings on Google and Bing results</label>
+<div id="ph-stats"></div>
+<h3>Daily and weekly activity</h3><ul id="ph-days"></ul>
+<h3>Confirmed detections by source</h3><ul id="ph-sources"></ul>
+<h3>Recent detections</h3><ul id="ph-history"></ul>
+</section>
+
+      <section class="cards">
+        <div class="card sum">
+          <span class="muted">Total blocked</span><strong id="s-total">0</strong>
+        </div>
+        <div class="card sum">
+          <span class="muted">Advertisements blocked</span><strong id="s-adtotal">0</strong>
+        </div>
+        <div class="card sum">
+          <span class="muted">Network requests blocked</span><strong id="s-network">0</strong>
+        </div>
+        <div class="card sum c-ads">
+          <span class="muted"><i class="dot"></i>Ad requests</span><strong id="s-ads">0</strong>
+        </div>
+        <div class="card sum c-banners">
+          <span class="muted"><i class="dot"></i>Banners hidden</span><strong id="s-banners">0</strong>
+        </div>
+        <div class="card sum c-popups">
+          <span class="muted"><i class="dot"></i>Popups prevented</span><strong id="s-popups">0</strong>
+        </div>
+        <div class="card sum c-redirects">
+          <span class="muted"><i class="dot"></i>Redirects blocked</span><strong id="s-redirects">0</strong>
+        </div>
+        <div class="card sum c-trackers">
+          <span class="muted"><i class="dot"></i>Trackers</span><strong id="s-trackers">0</strong>
+        </div>
+        <div class="card sum c-phishing">
+          <span class="muted"><i class="dot"></i>Phishing websites</span><strong id="s-phishing">0</strong>
+        </div>
+      </section>
+
+      <section class="card popup-dashboard" aria-labelledby="popup-dashboard-title">
+        <h2 id="popup-dashboard-title">Smart Popup Guard</h2>
+        <p class="muted popup-advisory">Popups and redirects are blocked for known ad destinations and click-hijack patterns. The decision column is a separate, advisory threat check.</p>
+        <div class="popup-summary" aria-label="Popup Guard statistics">
+          <div class="popup-stat">
+            <span class="muted">Total popup attempts</span>
+            <strong id="popup-total">0</strong>
+          </div>
+          <div class="popup-stat popup-block-advisory">
+            <span class="muted">Confirmed blocked popups</span>
+            <strong id="popup-blocked">0</strong>
+            <small>All time</small>
+          </div>
+          <div class="popup-stat">
+            <span class="muted">ALLOW</span>
+            <strong id="popup-allow">0</strong>
+          </div>
+          <div class="popup-stat">
+            <span class="muted">WARN_USER</span>
+            <strong id="popup-warn">0</strong>
+          </div>
+          <div class="popup-stat">
+            <span class="muted">REVIEW</span>
+            <strong id="popup-review">0</strong>
+          </div>
+          <div class="popup-stat popup-block-advisory">
+            <span class="muted">BLOCK_RECOMMENDED</span>
+            <strong id="popup-block">0</strong>
+            <small>Advisory recommendation</small>
+          </div>
+        </div>
+
+        <h3>Recent Popup Activity</h3>
+        <div class="table-wrap popup-table-wrap">
+          <table class="popup-table">
+            <colgroup>
+              <col style="width:12%" />
+              <col style="width:16%" />
+              <col style="width:9%" />
+              <col style="width:13%" />
+              <col style="width:12%" />
+              <col style="width:12%" />
+              <col style="width:11%" />
+              <col style="width:7%" />
+              <col style="width:8%" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Timestamp</th>
+                <th scope="col">Destination</th>
+                <th scope="col">Method</th>
+                <th scope="col">Activation status</th>
+                <th scope="col">Origin classification</th>
+                <th scope="col">Threat classification</th>
+                <th scope="col">Decision</th>
+                <th scope="col">Confidence</th>
+                <th scope="col">Reasons</th>
+              </tr>
+            </thead>
+            <tbody id="popup-rows"></tbody>
+          </table>
+        </div>
+        <div class="popup-mobile-list" id="popup-mobile-rows" aria-label="Recent popup activity"></div>
+        <p class="empty" id="popup-empty" hidden>No popup activity recorded yet.</p>
+      </section>
+
+      <section class="grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Blocking activity</h2>
+            <div class="seg" role="tablist" aria-label="Time range">
+              <button role="tab" data-range="day" aria-selected="true">
+                Daily
+              </button>
+              <button role="tab" data-range="week" aria-selected="false">
+                Weekly
+              </button>
+              <button role="tab" data-range="month" aria-selected="false">
+                Monthly
+              </button>
+            </div>
+          </div>
+          <div class="chart" id="bars"></div>
+          <div class="legend">
+            <span class="c-ads"><i class="dot"></i>Ad requests</span><span class="c-banners"><i class="dot"></i>Banners</span><span class="c-popups"><i class="dot"></i>Popups</span><span class="c-redirects"><i class="dot"></i>Redirects</span><span class="c-trackers"><i class="dot"></i>Trackers</span
+            ><span class="c-phishing"><i class="dot"></i>Phishing</span>
+          </div>
+        </div>
+        <div class="card">
+          <h2>By category</h2>
+          <div class="chart donut" id="donut"></div>
+          <ul class="catlist" id="catlist"></ul>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Recently blocked domains</h2>
+        <ul class="domains" id="domains"></ul>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Recent activity</h2>
+          <div class="filters">
+            <label
+              >Category
+              <select id="f-cat">
+                <option value="">All</option>
+                <option value="ads">Ad requests</option><option value="banners">Banners hidden</option><option value="popups">Popups prevented</option><option value="redirects">Redirects blocked</option>
+                <option value="trackers">Trackers</option>
+                <option value="phishing">Phishing</option>
+              </select></label
+            >
+            <label>From <input type="date" id="f-from" /></label>
+            <label>To <input type="date" id="f-to" /></label>
+            <button class="btn" id="f-reset">Reset</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Domain</th>
+                <th>Blocked URL</th>
+                <th>Category</th>
+                <th>Reason</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="empty" hidden></p>
+        <div class="more">
+          <span class="muted" id="count"></span
+          ><button class="btn" id="more">Show more</button>
+        </div>
+      </section>
+
+      <dialog id="confirm">
+        <form method="dialog">
+          <h2>Clear all statistics?</h2>
+          <p class="muted">
+            This permanently deletes your totals, charts and activity history on
+            this device. Your settings and threat lists are kept.
+          </p>
+          <div class="dlg-actions">
+            <button class="btn" value="cancel">Cancel</button
+            ><button class="btn danger" value="ok" id="confirm-ok">
+              Clear statistics
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+    <script type="module" src="dashboard.js"></script>
+  <script type="module" src="phishing.js"></script>
+</body>
+</html>

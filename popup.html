@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Privora</title>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="phishing.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img src="assets/logo.svg" alt="" width="34" height="34" />
+      <div class="brand">
+        <h1>Privora</h1>
+        <p id="status-text" class="muted">Checking…</p>
+      </div>
+      <label class="switch" title="Turn all protection on or off"
+        ><input
+          type="checkbox"
+          id="t-enabled"
+          aria-label="All protection" /><span class="track"></span
+      ></label>
+    </header>
+
+    <section id="hero" class="hero on">
+      <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+        <path
+          d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"
+          fill="currentColor"
+          opacity=".25"
+        />
+        <path
+          id="hero-icon"
+          d="M8.5 12l2.5 2.7 4.5-5.4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <div>
+        <strong id="hero-title">You're protected</strong>
+        <p id="hero-sub" class="muted"></p>
+      </div>
+    </section>
+
+    <section class="card">
+      <form class="scan" id="scan-form">
+        <input
+          id="scan-url"
+          aria-label="URL to scan"
+          placeholder="Paste a suspicious URL"
+          autocomplete="off"
+          required
+        /><button class="btn primary">Scan URL</button>
+      </form>
+      <div id="scan-result" class="scan-result" aria-live="polite"></div>
+    </section>
+
+    <section class="card site" aria-live="polite">
+      <p class="label muted">This website</p>
+      <div class="site-row">
+        <strong id="site-host">—</strong
+        ><span id="site-chip" class="chip">…</span>
+      </div>
+      <p id="site-blocked" class="muted small"></p>
+    </section>
+
+    <section class="card toggles" id="toggles">
+      <div class="row">
+        <div>
+          <strong>Ad blocking</strong>
+          <p class="muted small">Ad networks and banners</p>
+        </div>
+        <label class="switch"
+          ><input type="checkbox" id="t-ads" aria-label="Ad blocking" /><span
+            class="track"
+          ></span
+        ></label>
+      </div>
+      <div class="row">
+        <div>
+          <strong>Tracker blocking</strong>
+          <p class="muted small">Analytics and cross-site trackers</p>
+        </div>
+        <label class="switch"
+          ><input
+            type="checkbox"
+            id="t-trackers"
+            aria-label="Tracker blocking" /><span class="track"></span
+        ></label>
+      </div>
+      <div class="row">
+        <div>
+          <strong>Phishing protection</strong>
+          <p class="muted small">Warns before dangerous sites load</p>
+        </div>
+        <label class="switch"
+          ><input
+            type="checkbox"
+            id="t-phishing"
+            aria-label="Phishing protection" /><span class="track"></span
+        ></label>
+      </div>
+      <div class="row">
+        <div>
+            <strong>Smart Popup Guard</strong>
+            <p class="muted small">Observes suspicious popup behavior</p>
+        </div>
+        <label class="switch"
+            ><input
+              type="checkbox"
+              id="t-popupGuard"
+              aria-label="Smart Popup Guard" /><span class="track"></span
+        ></label>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat c-ads">
+        <span class="num" id="n-ads">0</span
+        ><span class="muted small"><i class="dot"></i>Ads blocked</span>
+      </div>
+      <div class="stat c-trackers">
+        <span class="num" id="n-trackers">0</span
+        ><span class="muted small"><i class="dot"></i>Trackers blocked</span>
+      </div>
+      <div class="stat c-phishing">
+        <span class="num" id="n-phishing">0</span
+        ><span class="muted small"><i class="dot"></i>Phishing sites</span>
+      </div>
+    </section>
+
+    <footer class="actions">
+      <button class="btn primary" id="open-dashboard">Open dashboard</button>
+      <button class="btn" id="open-settings">Settings</button>
+    </footer>
+    <script type="module" src="popup.js"></script>
+    <script type="module" src="phishing.js"></script>
+  </body>
+</html>

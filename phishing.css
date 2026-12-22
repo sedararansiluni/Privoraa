@@ -1,0 +1,11 @@
+.scan{display:flex;gap:8px;margin:8px 0}
+.scan input{flex:1;min-width:0;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px}
+.scan-result{overflow-wrap:anywhere}
+.scan-result[class*=" v-"]{border-left:4px solid var(--muted);padding-left:10px}
+.scan-result.v-malicious{border-color:var(--rose)!important}
+.scan-result.v-suspicious{border-color:var(--amber)!important}
+.scan-result dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:4px 0}
+.scan-result dt{color:var(--muted)}.scan-result dd{margin:0}
+#ph-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+#ph-stats b{display:block;font-size:24px}
+#phishing ul{overflow-wrap:anywhere;padding-left:18px}

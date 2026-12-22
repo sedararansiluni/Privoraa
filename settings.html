@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privora · Settings</title>
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="settings.css"></head>
+<body><main>
+<header class="head"><img src="assets/logo.svg" alt="" width="40" height="40"><div><h1>Settings</h1><p class="muted">Changes are saved automatically and kept after Chrome restarts.</p></div><a class="btn" href="dashboard.html">Statistics</a></header>
+
+<section class="card"><h2>Protection</h2>
+  <div class="row"><div><strong>Enable all protection</strong><p class="muted">Master switch for ads, trackers and phishing protection.</p></div><label class="switch"><input type="checkbox" id="enabled"><span class="track"></span></label></div>
+  <div class="row"><div><strong>Smart Popup Guard</strong><p class="muted">Blocks pop-ups, pop-unders and redirects aimed at ad networks, and windows opened by hijacked clicks.</p></div><label class="switch"><input type="checkbox" id="popupGuard"><span class="track"></span></label></div>
+  <div class="row"><div><strong>Strict popup blocking</strong><p class="muted">Also blocks every window a script opens to another site, except common sign-in and payment providers. Best for streaming sites; may break some buttons. Sites in your allowed list are exempt.</p></div><label class="switch"><input type="checkbox" id="popupStrict"><span class="track"></span></label></div>
+  <p class="msg" id="protection-error" role="status"></p>
+</section>
+
+<section class="card"><h2>Ad blocking</h2>
+  <div class="row"><div><strong>Block advertisements</strong><p class="muted">Blocks third-party requests to known ad networks (<span id="n-ads">0</span> domains in the built-in list).</p></div><label class="switch"><input type="checkbox" id="ads"><span class="track"></span></label></div>
+</section>
+
+<section class="card"><h2>Tracker blocking</h2>
+  <div class="row"><div><strong>Block trackers</strong><p class="muted">Blocks third-party analytics and cross-site tracking scripts (<span id="n-trackers">0</span> domains).</p></div><label class="switch"><input type="checkbox" id="trackers"><span class="track"></span></label></div>
+</section>
+
+<section class="card"><h2>Phishing &amp; malicious sites</h2>
+  <div class="row"><div><strong>Warn before opening dangerous sites</strong><p class="muted">Matches every page you open against the local threat list. Nothing you browse is sent anywhere.</p></div><label class="switch"><input type="checkbox" id="phishing"><span class="track"></span></label></div>
+  <h3>Threat intelligence</h3>
+  <div class="row"><div><strong>OpenPhish community feed</strong><p class="muted">Phishing URLs · openphish.com</p></div><label class="switch"><input type="checkbox" id="src-openphish"><span class="track"></span></label></div>
+  <div class="row"><div><strong>abuse.ch URLhaus</strong><p class="muted">Malware distribution hosts · current API requires an Auth-Key, which this extension does not configure</p></div><label class="switch"><input type="checkbox" id="src-urlhaus"><span class="track"></span></label></div>
+  <div class="row"><div><strong>Update frequency</strong><p class="muted" id="update-status">Not updated yet.</p></div>
+    <div class="inline"><select id="interval"><option value="6">Every 6 hours</option><option value="12">Every 12 hours</option><option value="24">Daily</option><option value="72">Every 3 days</option></select><button class="btn" id="update-now">Update now</button></div></div>
+  <h3>Allowed sites (false positives)</h3>
+  <p class="muted">If a trusted site is wrongly blocked, allow it here. Privora will stop checking that domain and its subdomains. Only do this for sites you are sure about.</p>
+  <div class="inline add"><input type="text" id="allow-domain" placeholder="example.com" aria-label="Domain to allow" autocomplete="off">
+    <label class="check"><input type="checkbox" id="allow-confirm"> I understand this removes protection for this site</label>
+    <button class="btn" id="allow-add">Allow domain</button></div>
+  <p class="msg" id="allow-msg" role="status"></p>
+  <ul class="allowlist" id="allowlist"></ul>
+</section>
+
+<section class="card"><h2>Statistics management</h2>
+  <div class="row"><div><strong>Keep activity history</strong><p class="muted">Store a list of blocked requests on this device. Totals are counted either way.</p></div><label class="switch"><input type="checkbox" id="recordActivity"><span class="track"></span></label></div>
+  <div class="row"><div><strong>Keep records for</strong></div><select id="retentionDays"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option></select></div>
+  <div class="row"><div><strong>Maximum records</strong><p class="muted">Oldest records are removed first.</p></div><select id="maxEvents"><option value="500">500</option><option value="1000">1,000</option><option value="2500">2,500</option><option value="5000">5,000</option></select></div>
+  <div class="row"><div><strong>Clear statistics</strong><p class="muted">Deletes all totals, charts and history.</p></div><button class="btn danger" id="clear">Clear…</button></div>
+</section>
+
+<section class="card"><h2>Privacy</h2>
+  <div class="row"><div><strong>Store full blocked URLs</strong><p class="muted">Off (recommended): query strings, which often hold personal identifiers, are removed before saving.</p></div><label class="switch"><input type="checkbox" id="storeFullUrls"><span class="track"></span></label></div>
+  <p class="muted note">Privora has no account, no analytics and no remote server. All settings, statistics and history stay in this browser. The only network requests it makes are the threat-list downloads above.</p>
+</section>
+
+<section class="card"><h2>Reset</h2>
+  <div class="row"><div><strong>Reset settings to defaults</strong><p class="muted">Statistics and threat lists are not affected.</p></div><button class="btn danger" id="reset">Reset…</button></div>
+</section>
+
+<dialog id="dlg"><form method="dialog"><h2 id="dlg-title"></h2><p class="muted" id="dlg-text"></p>
+  <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn danger" value="ok" id="dlg-ok">Confirm</button></div></form></dialog>
+</main><script type="module" src="settings.js"></script></body></html>
