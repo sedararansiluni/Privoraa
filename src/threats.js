@@ -66,6 +66,36 @@ async function fetchText(url, timeoutMs = 30000) {
   } finally { clearTimeout(t); }
 }
 
+/**
+ * Evaluate the age of a threat source's last successful update.
+ * This does not determine whether cached threat entries are usable.
+ */
+export function getSourceFreshness(source, intervalHours, now = Date.now()) {
+  if (source?.enabled === false) return "disabled";
+
+  const lastSuccess = source?.lastSuccess;
+
+  if (
+    typeof lastSuccess !== "number" ||
+    !Number.isFinite(lastSuccess) ||
+    lastSuccess <= 0
+  ) {
+    return "never_updated";
+  }
+
+  const intervalMs =
+    (Number.isFinite(Number(intervalHours)) && Number(intervalHours) > 0
+      ? Number(intervalHours)
+      : 12) * 60 * 60 * 1000;
+
+  const ageMs = Math.max(0, now - lastSuccess);
+
+  if (ageMs <= intervalMs * 1.5) return "fresh";
+  if (ageMs <= intervalMs * 2) return "aging";
+
+  return "stale";
+}
+
 // Downloads enabled sources and stores the result. A failed or empty source keeps its previous data.
 export async function updateThreats(settings) {
   const { threats: prev, threatStatus: previousStatus } = await chrome.storage.local.get(["threats", "threatStatus"]);

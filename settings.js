@@ -1,4 +1,5 @@
 import { getSettings, saveSettings, normalizeSettings, normalizeDomain, DEFAULT_SETTINGS } from "./src/common.js";
+import { getSourceFreshness } from "./src/threats.js";
 
 const $ = (id) => document.getElementById(id);
 let s;
@@ -18,42 +19,92 @@ function render() {
   }));
 }
 
+
 async function renderStatus() {
-  const { threatStatus: st, threats, protectionState } = await chrome.storage.local.get(["threatStatus", "threats", "protectionState"]);
-  const n = (s?.sources?.openphish ? ((threats?.domains?.o?.length || 0) + (threats?.urls?.length || 0)) : 0)
-    + (s?.sources?.urlhaus ? (threats?.domains?.u?.length || 0) : 0);
-  const sourceStatuses = st?.sources;
-  let text = "Not updated yet.";
-  if (sourceStatuses) {
-    text = ["openphish", "urlhaus"].map((name) => {
-      const source = sourceStatuses[name];
-      if (!s?.sources?.[name]) return `${name}: disabled`;
-      if (!source) return `${name}: not updated`;
-      const lastSuccess = source.lastSuccess ? `last success ${new Date(source.lastSuccess).toLocaleString()}` : "no successful update";
-      const detail = source.ok ? `${source.entries.toLocaleString()} entries, ${lastSuccess}` : `${lastSuccess}; error: ${source.error}`;
-      return `${name}: ${detail}`;
-    }).join(" · ");
-  } else if (st?.lastSuccess) {
-    text = `Last updated ${new Date(st.lastSuccess).toLocaleString()} · ${n.toLocaleString()} entries`;
-    if (st.errors?.length) text += ` · Problem: ${st.errors.join("; ")}`;
-  } else if (s && !s.sources.openphish && !s.sources.urlhaus) {
-    text = "No threat sources are enabled.";
-  }
+  const { threatStatus: st, threats, protectionState } =
+    await chrome.storage.local.get([
+      "threatStatus",
+      "threats",
+      "protectionState"
+    ]);
+
+  const labels = {
+    fresh: "Fresh",
+    aging: "Aging",
+    stale: "STALE",
+    never_updated: "Never updated",
+    disabled: "Disabled"
+  };
+
+  const sourceText = (name) => {
+    const enabled = !!s?.sources?.[name];
+
+    if (!enabled) return `${name}: Disabled`;
+
+    const source = st?.sources?.[name] || {};
+    const freshness = getSourceFreshness(
+      { ...source, enabled: true },
+      s?.updateIntervalHours
+    );
+
+    const label = labels[freshness] || "Unknown";
+    const lastSuccess =
+      typeof source.lastSuccess === "number" &&
+      Number.isFinite(source.lastSuccess) &&
+      source.lastSuccess > 0
+        ? new Date(source.lastSuccess).toLocaleString()
+        : "no successful update";
+
+    const entries = Number.isFinite(source.entries)
+      ? `${source.entries.toLocaleString()} entries`
+      : "entry count unavailable";
+
+    let detail = `${label} Â· ${entries} Â· last success: ${lastSuccess}`;
+
+    if (source.ok === false) {
+      detail += ` Â· latest update failed: ${source.error || "unknown error"}`;
+    } else if (source.ok === true) {
+      detail += " Â· latest update succeeded";
+    }
+
+    return `${name}: ${detail}`;
+  };
+
+  const text = ["openphish", "urlhaus"]
+    .map(sourceText)
+    .join(" Â· ");
+
   $("update-status").textContent = text;
+
   const protectionError = $("protection-error");
+
   if (protectionError) {
     if (!protectionState) {
-      protectionError.textContent = "Protection status is not available yet. Reload the extension to verify applied rules.";
+      protectionError.textContent =
+        "Protection status is not available yet. Reload the extension to verify applied rules.";
       return;
     }
+
     const features = protectionState?.features;
     const unapplied = features && Object.entries(features)
-      .filter(([, state]) => state.enabled && (state.applied === false || state.appliedRules < state.expectedRules))
+      .filter(([, state]) =>
+        state.enabled &&
+        (state.applied === false ||
+          state.appliedRules < state.expectedRules)
+      )
       .map(([name]) => `${name} protection is not fully applied`);
-    const errors = [...(protectionState?.errors || []), ...(unapplied || [])];
-    protectionError.textContent = errors.length ? "Protection could not be fully applied: " + errors.join("; ") : "";
+
+    const errors = [
+      ...(protectionState?.errors || []),
+      ...(unapplied || [])
+    ];
+
+    protectionError.textContent = errors.length
+      ? "Protection could not be fully applied: " + errors.join("; ")
+      : "";
   }
 }
+
 
 for (const k of ["enabled", "ads", "trackers", "phishing", "popupGuard", "popupStrict", "recordActivity", "storeFullUrls"])
   $(k).addEventListener("change", async (e) => {
@@ -76,7 +127,7 @@ $("retentionDays").addEventListener("change", async (e) => { s = await saveSetti
 $("maxEvents").addEventListener("change", async (e) => { s = await saveSettings({ maxEvents: Number(e.target.value) }); await chrome.runtime.sendMessage({ type: "pruneStats" }); });
 
 $("update-now").addEventListener("click", async () => {
-  const b = $("update-now"); b.disabled = true; b.textContent = "Updating…";
+  const b = $("update-now"); b.disabled = true; b.textContent = "Updatingâ€¦";
   const r = await chrome.runtime.sendMessage({ type: "updateNow" }).catch((e) => ({ error: String(e) }));
   b.disabled = false; b.textContent = "Update now";
   await renderStatus();

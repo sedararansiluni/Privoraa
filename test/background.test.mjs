@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AD_DOMAINS } from "../src/adDomains.js";
+import { flush } from "../src/stats.js";
 
 const store = {}, session = {}, listeners = {}, removed = [], tabs = new Map();
 const area = (o) => ({
@@ -9,7 +10,21 @@ const area = (o) => ({
   set: async (v) => Object.assign(o, structuredClone(v)),
   remove: async (k) => [].concat(k).forEach((x) => delete o[x])
 });
-const event = (name) => ({ addListener: (fn) => (listeners[name] ||= []).push(fn) });
+const pending = [];
+const event = (name) => ({
+  addListener: (fn) => (listeners[name] ||= []).push(
+    (...args) => {
+      const result = fn(...args);
+      if (result && typeof result.then === "function") pending.push(result);
+      return result;
+    }
+  )
+});
+const settle = async () => {
+  while (pending.length) {
+    await Promise.all(pending.splice(0));
+  }
+};
 globalThis.chrome = {
   runtime: { id: "me", getURL: (p) => "chrome-extension://me/" + p, onInstalled: event("installed"), onStartup: event("startup"), onMessage: event("message") },
   storage: { local: area(store), session: area(session), onChanged: event("changed") },
@@ -18,6 +33,22 @@ globalThis.chrome = {
     remove: async (id) => removed.push(id), get: async (id) => { if (!tabs.has(id)) throw new Error("no tab"); return tabs.get(id); } },
   declarativeNetRequest: { onRuleMatchedDebug: event("match") }
 };
+const nativeFetch = globalThis.fetch;
+globalThis.fetch = async (url, ...args) => {
+  const value = String(url);
+  if (value.startsWith("chrome-extension://me/")) {
+    const file = value.split("/").pop();
+    if (file === "rules.json" || file === "rules_trackers.json") {
+      const data = readFileSync(new URL("../" + file, import.meta.url), "utf8");
+      return new Response(data, {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+  }
+  return nativeFetch(url, ...args);
+};
+
 await import("../background.js");
 const wait = () => new Promise((r) => setTimeout(r, 1400));
 const emit = (name, ...args) => listeners[name].forEach((f) => f(...args));
@@ -42,7 +73,12 @@ await wait();
 assert.deepEqual(removed, [7]);
 
 const match = (ruleId, tabId) => emit("match", { rule: { rulesetId: "ads", ruleId }, request: { url: "https://popads.net/", tabId } });
-tabs.set(1, { id: 1 }); match(200, 1); match(200, 99); match(1, 1);
+tabs.set(1, { id: 1 });
+match(200, 1);
+match(200, 99);
+match(1, 1);
+await settle();
+await flush();
 await wait();
 assert.deepEqual(store.stats.totals, { ads: 1, trackers: 0, phishing: 0, popups: 2, redirects: 2, banners: 3 });
 
