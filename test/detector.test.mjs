@@ -4,6 +4,22 @@ import { parseOpenPhish } from "../src/threats.js";
 const index = { hosts: new Map([["bad.example", "o"]]), urls: new Map() };
 const v = (u, o = { feedsLoaded: true }) => scan(index, u, o).verdict;
 assert.equal(v("http://login.bad.example/a"), "malicious");
+// Known malicious entries must take priority over the allowlist.
+assert.equal(
+  scan(index, "https://bad.example/", {
+    allowlist: ["bad.example"],
+    feedsLoaded: true
+  }).verdict,
+  "malicious"
+);
+
+// Allowlisted domains without known threat matches remain trusted.
+const allowlisted = scan(index, "https://trusted.example/", {
+  allowlist: ["trusted.example"],
+  feedsLoaded: true
+});
+assert.equal(allowlisted.verdict, "no_known");
+assert.equal(allowlisted.source, "Your allowlist");
 assert.equal(v("notbad.example"), "no_known");
 assert.equal(v("https://www.amazon.com/"), "no_known");
 assert.equal(v("https://amazon-reviews.example/"), "no_known");

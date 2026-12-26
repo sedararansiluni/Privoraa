@@ -68,9 +68,17 @@ export function scan(index, input, { allowlist = [], feedsLoaded = false } = {})
   const out = { url: url || String(input || "").slice(0, 300), domain: "", verdict: "error", category: "None", source: "None", reason: "This is not a valid web address.", time: Date.now() };
   if (!url) return out;
   out.domain = hostnameOf(url);
-  if (isAllowlisted(out.domain, allowlist)) return { ...out, verdict: "no_known", source: "Your allowlist", reason: "You marked this domain as trusted, so it was not checked." };
-  const hit = lookup(index, url, []);
+    const hit = lookup(index, url, []);
   if (hit) return { ...out, verdict: "malicious", category: hit.category, source: hit.label, reason: hit.reason };
+
+  if (isAllowlisted(out.domain, allowlist)) {
+    return {
+      ...out,
+      verdict: "no_known",
+      source: "Your allowlist",
+      reason: "You marked this domain as trusted, so heuristic checks were skipped."
+    };
+  }
   const h = heuristics(url);
   if (h.risky) return { ...out, verdict: "suspicious", category: "Risk indicators (not confirmed)", source: "Privora address checks", reason: h.found.join("; ") + "." };
   if (!feedsLoaded) return { ...out, verdict: "not_checked", reason: "No threat feed data is available. Update it in Settings." };
