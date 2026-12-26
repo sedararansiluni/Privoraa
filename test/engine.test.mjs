@@ -89,4 +89,48 @@ invalidateIndex();
 const filteredIndex = await getIndex({ openphish: true, urlhaus: false });
 assert.ok(filteredIndex.hosts.has("fresh-threat.invalid"));
 assert.ok(!filteredIndex.hosts.has("cached-malware.example"));
-console.log("all DNR engine tests passed");
+
+// Threat-feed resilience: preserve cached data when every source fails.
+const cachedBeforeFailure = structuredClone(data.threats);
+const previousOpenPhishSuccess =
+  feedStatus.sources.openphish.lastSuccess;
+
+globalThis.fetch = async () => {
+  throw new Error("simulated network failure");
+};
+
+const failedStatus = await updateThreats({
+  sources: { openphish: true, urlhaus: true }
+});
+
+assert.equal(failedStatus.ok, false);
+assert.equal(failedStatus.sources.openphish.ok, false);
+assert.equal(failedStatus.sources.urlhaus.ok, false);
+
+// Existing threat intelligence must remain intact.
+assert.deepEqual(data.threats, cachedBeforeFailure);
+
+// Previous successful source timestamp must be preserved.
+assert.equal(
+  failedStatus.sources.openphish.lastSuccess,
+  previousOpenPhishSuccess
+);
+
+assert.match(failedStatus.errors.join(" "), /simulated network failure/);
+
+// Empty feeds must also be rejected without replacing cached data.
+globalThis.fetch = async (url) =>
+  url.includes("openphish.com")
+    ? { ok: true, status: 200, text: async () => "" }
+    : { ok: false, status: 503, text: async () => "" };
+
+const emptyStatus = await updateThreats({
+  sources: { openphish: true, urlhaus: true }
+});
+
+assert.equal(emptyStatus.ok, false);
+assert.match(emptyStatus.sources.openphish.error, /no usable entries/i);
+assert.deepEqual(data.threats, cachedBeforeFailure);
+
+console.log('all DNR engine tests passed');
+console.log('all threat-feed resilience tests passed');
