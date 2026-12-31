@@ -130,19 +130,21 @@ function getSuffixPattern() {
     ")";
 }
 
-function makeRule(id, warningUrl, label, excludedDomains, includeSubdomains) {
+function makeRule(id, warningUrl, label, excludedDomains) {
   const escapedLabel = escapeRegex(label);
-  const prefix = "(?:[a-z0-9-]{1,63}\\.)*";
-  const hostPattern = includeSubdomains
-    ? prefix + escapedLabel + "(?:\\.[a-z0-9-]{2,63})+"
-    : prefix + escapedLabel + "\\." + getSuffixPattern();
 
-  // Each regex contains one suspicious label only. This keeps compiled
-  // RE2 complexity small, unlike a massive alternation for an entire brand.
+  // Keep the RE2 pattern intentionally simple. Bounded character classes and
+  // large suffix alternations caused Chrome's 2 KB regex-memory limit to reject
+  // the generated rules. These classes delimit URL authority components only.
+  const hostPattern =
+    "(?:[^./:?#]+\\\\.)*" +
+    escapedLabel +
+    "(?:\\\\.[^./:?#]+)+";
+
   const regexFilter =
     "^(https?://)(" +
     hostPattern +
-    "(?::[0-9]{1,5})?)(/.*|)$";
+    ")([/?#].*)?$";
 
   return {
     id,
@@ -169,7 +171,6 @@ export function buildHeuristicNavigationRules({
   if (!warningUrl) throw new Error("A warning page URL is required.");
 
   const userAllowlist = [...new Set(allowlist.map(normaliseDomain).filter(safeDomain))];
-  const suffixPattern = getSuffixPattern();
   const rules = [];
   let id = startId;
 
@@ -177,11 +178,11 @@ export function buildHeuristicNavigationRules({
     const excludedDomains = [...new Set([...officialDomains, ...userAllowlist])];
 
     for (const label of generateDirectLookalikes(brand)) {
-      rules.push(makeRule(id++, warningUrl, label, excludedDomains, false));
+      rules.push(makeRule(id++, warningUrl, label, excludedDomains));
     }
 
     for (const label of generateLureLabels(brand)) {
-      rules.push(makeRule(id++, warningUrl, label, excludedDomains, true));
+      rules.push(makeRule(id++, warningUrl, label, excludedDomains));
     }
   }
 
