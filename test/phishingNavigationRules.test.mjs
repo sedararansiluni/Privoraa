@@ -28,6 +28,7 @@ function matches(url) {
 
 // ASCII brand substitution and typo variants.
 assert.equal(matches("https://amaz0n.example/"), true);
+assert.equal(matches("https://amaz0n.example"), true);
 assert.equal(matches("https://paypa1.example/"), true);
 
 // Lure wording in a registrable label and in a subdomain.
