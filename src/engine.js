@@ -3,6 +3,7 @@
 //  - Phishing/malware protection uses dynamic rules that redirect top-level navigations to warning.html.
 import { getSettings, isAllowlisted, hostnameOf } from "./common.js";
 import { BUILTIN_DOMAINS } from "./threats.js";
+import { buildHeuristicNavigationRules } from "./phishing/navigationRules.js";
 
 const dnr = chrome.declarativeNetRequest;
 const DOMAINS_PER_RULE = 1000;
