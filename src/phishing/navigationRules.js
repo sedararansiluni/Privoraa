@@ -158,7 +158,7 @@ function makeRule(id, warningUrl, label, prefix, excludedDomains, allowOneSubdom
     action: {
       type: "redirect",
       redirect: {
-        regexSubstitution: warningUrl + "#\\\\1"
+        regexSubstitution: warningUrl + "#\\1"
       }
     },
     condition: {
