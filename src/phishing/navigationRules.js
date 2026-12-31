@@ -190,7 +190,7 @@ function makeRule(id, warningUrl, alternatives, suffixPattern, excludedDomains, 
   // preceding labels permit real subdomains while the suffix boundary prevents
   // a typo in a deeper unrelated hostname from matching.
   // The recognized suffix anchors the variant as the registrable label.
-  const labelMatch = "(?:[a-z0-9-]{1,63}\\\\.)*(?:" + alternation + ")";
+  const labelMatch = "(?:[a-z0-9-]{1,63}\\.)*(?:" + alternation + ")";
 
   const regexFilter =
     "^(https?://)(" +
@@ -205,7 +205,7 @@ function makeRule(id, warningUrl, alternatives, suffixPattern, excludedDomains, 
     action: {
       type: "redirect",
       redirect: {
-        regexSubstitution: warningUrl + "#\\\\1\\\\2\\\\3"
+        regexSubstitution: warningUrl + "#\\1\\2\\3"
       }
     },
     condition: {
