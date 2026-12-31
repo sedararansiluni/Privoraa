@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 const data = {
+  urlhausAuthKey: "TEST_ONLY_FAKE_KEY",
   settings: {
     enabled: true,
     ads: true,
@@ -132,5 +133,85 @@ assert.equal(emptyStatus.ok, false);
 assert.match(emptyStatus.sources.openphish.error, /no usable entries/i);
 assert.deepEqual(data.threats, cachedBeforeFailure);
 
+
+// Missing URLhaus Auth-Key: OpenPhish may succeed, but the overall
+// update must fail and previously cached URLhaus data must be preserved.
+const previousGlobalSuccess = 1700000000000;
+data.threatStatus = {
+  ...(data.threatStatus || {}),
+  lastSuccess: previousGlobalSuccess
+};
+
+const savedAuthKey = data.urlhausAuthKey;
+delete data.urlhausAuthKey;
+
+const requestedUrls = [];
+
+globalThis.fetch = async (url) => {
+  requestedUrls.push(String(url));
+
+  if (String(url).includes("openphish.com")) {
+    return {
+      ok: true,
+      status: 200,
+      text: async () => "https://missing-key-check.invalid/"
+    };
+  }
+
+  throw new Error("URLhaus should not be requested without an Auth-Key");
+};
+
+const missingKeyStatus = await updateThreats({
+  sources: { openphish: true, urlhaus: true }
+});
+
+assert.equal(missingKeyStatus.ok, false);
+assert.equal(missingKeyStatus.sources.openphish.ok, true);
+assert.equal(missingKeyStatus.sources.urlhaus.ok, false);
+assert.match(
+  missingKeyStatus.sources.urlhaus.error,
+  /Auth-Key is not configured/
+);
+assert.deepEqual(requestedUrls, ["https://openphish.com/feed.txt"]);
+
+assert.ok(data.threats.domains.o.includes("missing-key-check.invalid"));
+assert.ok(data.threats.domains.u.includes("cached-malware.example"));
+
+assert.equal(missingKeyStatus.lastSuccess, previousGlobalSuccess);
+assert.equal(data.threatStatus.lastSuccess, previousGlobalSuccess);
+
+data.urlhausAuthKey = savedAuthKey;
+
+console.log("Missing URLhaus Auth-Key regression test passed");
+
+// Authenticated URLhaus success: request the v2 export endpoint,
+// parse the returned hostfile, and replace the cached URLhaus feed.
+let authenticatedRequestUrl = "";
+
+globalThis.fetch = async (url) => {
+  authenticatedRequestUrl = String(url);
+
+  return {
+    ok: true,
+    status: 200,
+    text: async () =>
+      "127.0.0.1 urlhaus-fixture.invalid"
+  };
+};
+
+const authenticatedStatus = await updateThreats({
+  sources: { openphish: false, urlhaus: true }
+});
+
+assert.equal(authenticatedStatus.ok, true);
+assert.equal(authenticatedStatus.sources.urlhaus.ok, true);
+assert.match(
+  authenticatedRequestUrl,
+  /\/v2\/files\/exports\/TEST_ONLY_FAKE_KEY\/hostfile\.txt$/
+);
+assert.ok(data.threats.domains.u.includes("urlhaus-fixture.invalid"));
+assert.equal(authenticatedStatus.lastSuccess, authenticatedStatus.at);
+
+console.log("Authenticated URLhaus success regression test passed");
 console.log('all DNR engine tests passed');
 console.log('all threat-feed resilience tests passed');

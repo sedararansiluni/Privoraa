@@ -1,6 +1,10 @@
 
 import assert from "node:assert/strict";
-import { parseOpenPhish, parseHostfile } from "../src/threats.js";
+import {
+  parseOpenPhish,
+  parseHostfile,
+  buildUrlhausExportUrl
+} from "../src/threats.js";
 
 // 1. Valid root-domain phishing entry
 const root = parseOpenPhish(
@@ -68,5 +72,24 @@ const hosts = parseHostfile(
   "# comment"
 );
 assert.deepEqual(hosts, ["malware-fixture.invalid"]);
+
+// URLhaus authenticated export URL
+const fakeAuthKey = "TEST_KEY_123";
+
+assert.equal(
+  buildUrlhausExportUrl(fakeAuthKey),
+  "https://urlhaus-api.abuse.ch/v2/files/exports/TEST_KEY_123/hostfile.txt"
+);
+
+// Reject missing credentials
+assert.throws(
+  () => buildUrlhausExportUrl(""),
+  /Auth-Key is not configured/
+);
+
+assert.throws(
+  () => buildUrlhausExportUrl(null),
+  /Auth-Key is not configured/
+);
 
 console.log("all threat-feed parser tests passed");

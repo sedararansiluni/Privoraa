@@ -20,6 +20,17 @@ function render() {
 }
 
 
+async function renderUrlhausKeyStatus() {
+  const { urlhausAuthKey } = await chrome.storage.local.get(["urlhausAuthKey"]);
+  const configured =
+    typeof urlhausAuthKey === "string" && urlhausAuthKey.trim().length > 0;
+
+  $("urlhaus-key-status").textContent = configured
+    ? "Auth-Key is saved in this browser."
+    : "No Auth-Key is saved.";
+
+  $("urlhaus-clear").disabled = !configured;
+}
 async function renderStatus() {
   const { threatStatus: st, threats, protectionState } =
     await chrome.storage.local.get([
@@ -59,12 +70,12 @@ async function renderStatus() {
       ? `${source.entries.toLocaleString()} entries`
       : "entry count unavailable";
 
-    let detail = `${label} Â· ${entries} Â· last success: ${lastSuccess}`;
+    let detail = `${label} \u00B7 ${entries} \u00B7 last success: ${lastSuccess}`;
 
     if (source.ok === false) {
-      detail += ` Â· latest update failed: ${source.error || "unknown error"}`;
+      detail += ` \u00B7 latest update failed: ${source.error || "unknown error"}`;
     } else if (source.ok === true) {
-      detail += " Â· latest update succeeded";
+      detail += " \u00B7 latest update succeeded";
     }
 
     return `${name}: ${detail}`;
@@ -72,7 +83,7 @@ async function renderStatus() {
 
   const text = ["openphish", "urlhaus"]
     .map(sourceText)
-    .join(" Â· ");
+    .join(" \u00B7 ");
 
   $("update-status").textContent = text;
 
@@ -122,12 +133,34 @@ for (const k of ["openphish", "urlhaus"])
     await chrome.runtime.sendMessage({ type: "applySettings" }).catch((error) => ({ ok: false, errors: [String(error)] }));
     await renderStatus();
   });
+$("urlhaus-save").addEventListener("click", async () => {
+  const input = $("urlhaus-key");
+  const key = input.value.trim();
+  const status = $("urlhaus-key-status");
+
+  if (!key) {
+    status.textContent = "Paste your URLhaus Auth-Key first.";
+    return;
+  }
+
+  await chrome.storage.local.set({ urlhausAuthKey: key });
+  input.value = "";
+
+  await renderUrlhausKeyStatus();
+  status.textContent = "Auth-Key saved. Select URLhaus and choose Update now.";
+});
+
+$("urlhaus-clear").addEventListener("click", async () => {
+  await chrome.storage.local.remove("urlhausAuthKey");
+  $("urlhaus-key").value = "";
+  await renderUrlhausKeyStatus();
+});
 $("interval").addEventListener("change", async (e) => { s = await saveSettings({ updateIntervalHours: Number(e.target.value) }); });
 $("retentionDays").addEventListener("change", async (e) => { s = await saveSettings({ retentionDays: Number(e.target.value) }); await chrome.runtime.sendMessage({ type: "pruneStats" }); });
 $("maxEvents").addEventListener("change", async (e) => { s = await saveSettings({ maxEvents: Number(e.target.value) }); await chrome.runtime.sendMessage({ type: "pruneStats" }); });
 
 $("update-now").addEventListener("click", async () => {
-  const b = $("update-now"); b.disabled = true; b.textContent = "Updatingâ€¦";
+  const b = $("update-now"); b.disabled = true; b.textContent = "Updating\u2026";
   const r = await chrome.runtime.sendMessage({ type: "updateNow" }).catch((e) => ({ error: String(e) }));
   b.disabled = false; b.textContent = "Update now";
   await renderStatus();
@@ -164,7 +197,7 @@ $("allow-add").addEventListener("click", async () => {
 });
 
 async function init() {
-  s = await getSettings(); render(); renderStatus();
+  s = await getSettings(); render(); renderStatus(); renderUrlhausKeyStatus();
   for (const [id, file] of [["n-ads", "rules.json"], ["n-trackers", "rules_trackers.json"]])
     fetch(chrome.runtime.getURL(file)).then((r) => r.json()).then((j) => { $(id).textContent = j.length; }).catch(() => {});
   // Deep link from the warning page: #allow=domain pre-fills the false-positive form (never auto-applied).
@@ -173,6 +206,7 @@ async function init() {
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local") return;
     if (c.threatStatus || c.threats || c.protectionState) renderStatus();
+    if (c.urlhausAuthKey) renderUrlhausKeyStatus();
   });
 }
 init();

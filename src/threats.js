@@ -1,7 +1,7 @@
 // Threat intelligence: feed download/parsing, local index and lookups.
 // Sources:
 //   - OpenPhish community feed  https://openphish.com/feed.txt        (phishing URLs)
-//   - URLhaus legacy hostfile endpoint (HTTP 410; current API requires an Auth-Key)
+//   - URLhaus authenticated v2 hostfile export API
 import { hostnameOf, isWebUrl, parentDomains, isAllowlisted } from "./common.js";
 
 export const LIMITS = { maxDomains: 100000, maxUrls: 800 };
@@ -41,6 +41,22 @@ export function parseOpenPhish(text) {
   }
   return { domains: [...domains], urls: [...urls] };
 }
+
+
+export function buildUrlhausExportUrl(authKey) {
+  const key = String(authKey ?? "").trim();
+
+  if (!key) {
+    throw new Error("URLhaus Auth-Key is not configured");
+  }
+
+  return (
+    "https://urlhaus-api.abuse.ch/v2/files/exports/" +
+    encodeURIComponent(key) +
+    "/hostfile.txt"
+  );
+}
+
 
 export function parseHostfile(text) {
   const domains = new Set();
@@ -98,7 +114,15 @@ export function getSourceFreshness(source, intervalHours, now = Date.now()) {
 
 // Downloads enabled sources and stores the result. A failed or empty source keeps its previous data.
 export async function updateThreats(settings) {
-  const { threats: prev, threatStatus: previousStatus } = await chrome.storage.local.get(["threats", "threatStatus"]);
+  const {
+  threats: prev,
+  threatStatus: previousStatus,
+  urlhausAuthKey
+} = await chrome.storage.local.get([
+  "threats",
+  "threatStatus",
+  "urlhausAuthKey"
+]);
   const next = {
     domains: {
       o: settings.sources.openphish ? (prev?.domains?.o || []) : [],
@@ -115,12 +139,34 @@ export async function updateThreats(settings) {
     next.urls = r.urls.slice(0, LIMITS.maxUrls);
     return r.domains.length + r.urls.length;
   }]);
-  if (settings.sources.urlhaus) jobs.push(["urlhaus", "https://urlhaus.abuse.ch/downloads/hostfile/", (t) => {
-    const d = parseHostfile(t);
-    if (!d.length) throw new Error("feed contained no usable entries");
-    next.domains.u = d.slice(0, LIMITS.maxDomains);
-    return d.length;
-  }]);
+  if (settings.sources.urlhaus) {
+  if (!urlhausAuthKey || !String(urlhausAuthKey).trim()) {
+    status.sources.urlhaus = {
+      ok: false,
+      attemptedAt: status.at,
+      lastSuccess: previousStatus?.sources?.urlhaus?.lastSuccess || null,
+      entries: next.domains.u.length,
+      error: "URLhaus Auth-Key is not configured"
+    };
+
+    status.errors.push("urlhaus: URLhaus Auth-Key is not configured");
+  } else {
+    jobs.push([
+      "urlhaus",
+      buildUrlhausExportUrl(urlhausAuthKey),
+      (t) => {
+        const d = parseHostfile(t);
+
+        if (!d.length) {
+          throw new Error("feed contained no usable entries");
+        }
+
+        next.domains.u = d.slice(0, LIMITS.maxDomains);
+        return d.length;
+      }
+    ]);
+  }
+}
   let okCount = 0;
   for (const [name, url, apply] of jobs) {
     try {
@@ -146,15 +192,16 @@ export async function updateThreats(settings) {
       status.errors.push(`${name}: ${message}`);
     }
   }
-  if (!jobs.length) {
+  if (!jobs.length && !status.errors.length) {
     status.ok = false;
     status.errors.push("No threat sources are enabled");
   }
+  if (status.errors.length) status.ok = false;
   if (jobs.length && okCount !== jobs.length) status.ok = false;
   if (!settings.sources.openphish) status.sources.openphish = { enabled: false };
   if (!settings.sources.urlhaus) status.sources.urlhaus = { enabled: false };
   if (okCount) await chrome.storage.local.set({ threats: next });
-  if (okCount === jobs.length && jobs.length) status.lastSuccess = status.updatedAt = status.at;
+  if (status.errors.length === 0 && okCount === jobs.length && jobs.length) status.lastSuccess = status.updatedAt = status.at;
   else status.lastSuccess = previousStatus?.lastSuccess || null;
   await chrome.storage.local.set({ threatStatus: status });
   return status;
