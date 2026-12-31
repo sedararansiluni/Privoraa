@@ -13,7 +13,12 @@ $("url").textContent = host ? url.slice(0, 500) : "Unknown";
 async function init() {
   const r = host ? await chrome.runtime.sendMessage({ type: "warningShown", url }).catch(() => null) : null;
   if (r?.verified) {
-    document.title = "Privora Security Warning · " + host;
+    const suspicious = r.info.verdict === "suspicious";
+    document.title = (suspicious ? "Privora Suspicious Site Warning · " : "Privora Security Warning · ") + host;
+    $("title").textContent = suspicious
+      ? "Suspicious website blocked"
+      : "Dangerous website blocked";
+    if (suspicious) $("panel").classList.add("suspicious");
     $("type").textContent = r.info.category;
     $("reason").textContent = r.info.reason;
     $("source").textContent = r.info.label;
