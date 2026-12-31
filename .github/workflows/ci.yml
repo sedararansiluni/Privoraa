@@ -1,0 +1,85 @@
+name: Privora CI
+
+on:
+  push:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Node.js ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run all test files
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          test_files=(test/*.test.mjs)
+
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "No test files were found."
+            exit 1
+          fi
+
+          for test_file in "${test_files[@]}"; do
+            echo "::group::${test_file}"
+            node "$test_file"
+            echo "::endgroup::"
+          done
+
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' js_files < <(git ls-files -z -- '*.js')
+
+          if [ "${#js_files[@]}" -eq 0 ]; then
+            echo "No JavaScript files were found."
+            exit 1
+          fi
+
+          for js_file in "${js_files[@]}"; do
+            echo "Checking $js_file"
+            node --check "$js_file"
+          done
+
+      - name: Validate JSON files
+        run: |
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+
+            const files = [
+              "manifest.json",
+              "package.json",
+              "rules.json",
+              "rules_trackers.json"
+            ];
+
+            for (const file of files) {
+              JSON.parse(readFileSync(file, "utf8"));
+              console.log("Valid JSON:", file);
+            }
+          '
