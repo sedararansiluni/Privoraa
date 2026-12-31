@@ -35,10 +35,11 @@ jobs:
       - name: Run all test files
         shell: bash
         run: |
+          set -euo pipefail
           shopt -s nullglob
           test_files=(test/*.test.mjs)
 
-          if (("${#test_files[@]}" == 0)); then
+          if [ "${#test_files[@]}" -eq 0 ]; then
             echo "No test files were found."
             exit 1
           fi
@@ -52,9 +53,10 @@ jobs:
       - name: Check JavaScript syntax
         shell: bash
         run: |
+          set -euo pipefail
           mapfile -d '' js_files < <(git ls-files -z -- '*.js')
 
-          if (("${#js_files[@]}" == 0)); then
+          if [ "${#js_files[@]}" -eq 0 ]; then
             echo "No JavaScript files were found."
             exit 1
           fi
