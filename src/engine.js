@@ -108,6 +108,16 @@ export async function buildPhishingRules(s, threats) {
       action: { type: "redirect", redirect: { url: chrome.runtime.getURL("warning.html") + "?target=" + encodeURIComponent(u) } },
       condition: { urlFilter: exactUrlFilter(u), resourceTypes: ["main_frame"] } });
   }
+
+  // DNR matches high-confidence brand and IDN lookalikes before the
+  // destination request leaves the browser. The warning page re-verifies
+  // each redirect with the full local phishing scanner.
+  rules.push(...buildHeuristicNavigationRules({
+    startId: id,
+    warningUrl: warn,
+    allowlist: allow
+  }));
+
   return rules;
 }
 
