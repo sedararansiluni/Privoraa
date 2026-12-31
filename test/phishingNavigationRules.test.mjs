@@ -27,6 +27,17 @@ function matches(url) {
   });
 }
 
+const amazonMatchRules = rules.filter(rule =>
+  new RegExp(rule.condition.regexFilter).test("https://amaz0n.example/")
+);
+console.log("Amazon rules generated:", rules.filter(rule =>
+  rule.condition.regexFilter.includes("amaz0n")
+).length);
+console.log("Amazon rules matching test URL:", amazonMatchRules.map(rule => ({
+  id: rule.id,
+  regex: rule.condition.regexFilter
+})));
+
 // ASCII brand substitution and typo variants.
 assert.equal(matches("https://amaz0n.example/"), true);
 assert.equal(matches("https://amaz0n.example"), true);
