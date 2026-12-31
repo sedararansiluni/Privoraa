@@ -1,10 +1,9 @@
 // Shared detection engine. Pure functions; feed matches and heuristics are kept separate.
 import { hostnameOf, isWebUrl, isAllowlisted } from "./common.js";
 import { lookup } from "./threats.js";
+import { analyzePhishingUrl } from "./phishing/phishingEngine.js";
+import { registrableDomain } from "./phishing/domainAnalysis.js";
 
-const BRANDS = { amazon: "amazon", paypal: "paypal", google: "google", apple: "apple", microsoft: "microsoft", facebook: "facebook", netflix: "netflix", instagram: "instagram" };
-const LURES = /(log-?in|sign-?in|verify|secure|account|update|confirm|wallet|password)/i;
-const SECOND = /^(co|com|net|org|gov|edu|ac)$/;
 
 export function normalizeUrl(input) {
   let v = String(input || "").trim();
@@ -32,35 +31,28 @@ export function unwrapRedirect(href) {
 }
 
 export function registrable(host) {
-  const p = host.split(".");
-  return p.slice(p.length > 2 && p.at(-1).length === 2 && SECOND.test(p.at(-2)) ? -3 : -2).join(".");
+  return registrableDomain(host);
 }
-
-const oneEdit = (a, b) => {
-  if (a === b || Math.abs(a.length - b.length) > 1) return false;
-  let i = 0; while (a[i] === b[i]) i++;
-  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
-};
 
 // A single weak sign (brand name, odd domain) is never enough: a score of 2 is needed.
 export function heuristics(url) {
-  const u = new URL(url), host = hostnameOf(url), found = [];
-  let score = 0;
-  const add = (n, why) => { score += n; found.push(why); };
-  const reg = registrable(host), label = reg.split(".")[0];
-  if (u.username) add(2, "text before @ hides the real destination");
-  if (/^\d+(\.\d+){3}$/.test(host) || host.startsWith("[")) add(2, "uses a raw IP address");
-  if (/(^|\.)xn--/.test(host)) add(2, "internationalised characters can imitate other letters");
-  const swapped = label.replace(/0/g, "o").replace(/1/g, "l").replace(/3/g, "e").replace(/5/g, "s").replace(/rn/g, "m");
-  for (const b of Object.keys(BRANDS)) {
-    if (label === b) break;
-    if (swapped === b || (b.length >= 6 && oneEdit(label, b))) add(2, `spelling closely resembles "${b}"`);
-    else if (host.includes(b)) add(1, `mentions "${b}" outside that brand's usual domain name`);
+  const result = analyzePhishingUrl(url);
+
+  if (!result.valid) {
+    return {
+      risky: false,
+      score: 0,
+      level: "low",
+      found: []
+    };
   }
-  if (LURES.test(host)) add(1, "address uses login or verification wording");
-  if (host.split(".").length >= 5) add(1, "unusually many subdomains");
-  if (u.protocol === "http:" && LURES.test(u.pathname)) add(1, "login-style page without encryption");
-  return { risky: score >= 2, found };
+
+  return {
+    risky: result.risky,
+    score: result.score,
+    level: result.level,
+    found: result.reasons
+  };
 }
 
 export function scan(index, input, { allowlist = [], feedsLoaded = false } = {}) {
@@ -68,9 +60,17 @@ export function scan(index, input, { allowlist = [], feedsLoaded = false } = {})
   const out = { url: url || String(input || "").slice(0, 300), domain: "", verdict: "error", category: "None", source: "None", reason: "This is not a valid web address.", time: Date.now() };
   if (!url) return out;
   out.domain = hostnameOf(url);
-  if (isAllowlisted(out.domain, allowlist)) return { ...out, verdict: "no_known", source: "Your allowlist", reason: "You marked this domain as trusted, so it was not checked." };
   const hit = lookup(index, url, []);
   if (hit) return { ...out, verdict: "malicious", category: hit.category, source: hit.label, reason: hit.reason };
+
+  if (isAllowlisted(out.domain, allowlist)) {
+    return {
+      ...out,
+      verdict: "no_known",
+      source: "Your allowlist",
+      reason: "You marked this domain as trusted, so heuristic checks were skipped."
+    };
+  }
   const h = heuristics(url);
   if (h.risky) return { ...out, verdict: "suspicious", category: "Risk indicators (not confirmed)", source: "Privora address checks", reason: h.found.join("; ") + "." };
   if (!feedsLoaded) return { ...out, verdict: "not_checked", reason: "No threat feed data is available. Update it in Settings." };

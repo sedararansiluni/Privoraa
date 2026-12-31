@@ -1,4 +1,5 @@
 import { getSettings, saveSettings, normalizeSettings, normalizeDomain, DEFAULT_SETTINGS } from "./src/common.js";
+import { getSourceFreshness } from "./src/threats.js";
 
 const $ = (id) => document.getElementById(id);
 let s;
@@ -18,42 +19,103 @@ function render() {
   }));
 }
 
+
+async function renderUrlhausKeyStatus() {
+  const { urlhausAuthKey } = await chrome.storage.local.get(["urlhausAuthKey"]);
+  const configured =
+    typeof urlhausAuthKey === "string" && urlhausAuthKey.trim().length > 0;
+
+  $("urlhaus-key-status").textContent = configured
+    ? "Auth-Key is saved in this browser."
+    : "No Auth-Key is saved.";
+
+  $("urlhaus-clear").disabled = !configured;
+}
 async function renderStatus() {
-  const { threatStatus: st, threats, protectionState } = await chrome.storage.local.get(["threatStatus", "threats", "protectionState"]);
-  const n = (s?.sources?.openphish ? ((threats?.domains?.o?.length || 0) + (threats?.urls?.length || 0)) : 0)
-    + (s?.sources?.urlhaus ? (threats?.domains?.u?.length || 0) : 0);
-  const sourceStatuses = st?.sources;
-  let text = "Not updated yet.";
-  if (sourceStatuses) {
-    text = ["openphish", "urlhaus"].map((name) => {
-      const source = sourceStatuses[name];
-      if (!s?.sources?.[name]) return `${name}: disabled`;
-      if (!source) return `${name}: not updated`;
-      const lastSuccess = source.lastSuccess ? `last success ${new Date(source.lastSuccess).toLocaleString()}` : "no successful update";
-      const detail = source.ok ? `${source.entries.toLocaleString()} entries, ${lastSuccess}` : `${lastSuccess}; error: ${source.error}`;
-      return `${name}: ${detail}`;
-    }).join(" · ");
-  } else if (st?.lastSuccess) {
-    text = `Last updated ${new Date(st.lastSuccess).toLocaleString()} · ${n.toLocaleString()} entries`;
-    if (st.errors?.length) text += ` · Problem: ${st.errors.join("; ")}`;
-  } else if (s && !s.sources.openphish && !s.sources.urlhaus) {
-    text = "No threat sources are enabled.";
-  }
+  const { threatStatus: st, threats, protectionState } =
+    await chrome.storage.local.get([
+      "threatStatus",
+      "threats",
+      "protectionState"
+    ]);
+
+  const labels = {
+    fresh: "Fresh",
+    aging: "Aging",
+    stale: "STALE",
+    never_updated: "Never updated",
+    disabled: "Disabled"
+  };
+
+  const sourceText = (name) => {
+    const enabled = !!s?.sources?.[name];
+
+    if (!enabled) return `${name}: Disabled`;
+
+    const source = st?.sources?.[name] || {};
+    const freshness = getSourceFreshness(
+      { ...source, enabled: true },
+      s?.updateIntervalHours
+    );
+
+    const label = labels[freshness] || "Unknown";
+    const lastSuccess =
+      typeof source.lastSuccess === "number" &&
+      Number.isFinite(source.lastSuccess) &&
+      source.lastSuccess > 0
+        ? new Date(source.lastSuccess).toLocaleString()
+        : "no successful update";
+
+    const entries = Number.isFinite(source.entries)
+      ? `${source.entries.toLocaleString()} entries`
+      : "entry count unavailable";
+
+    let detail = `${label} \u00B7 ${entries} \u00B7 last success: ${lastSuccess}`;
+
+    if (source.ok === false) {
+      detail += ` \u00B7 latest update failed: ${source.error || "unknown error"}`;
+    } else if (source.ok === true) {
+      detail += " \u00B7 latest update succeeded";
+    }
+
+    return `${name}: ${detail}`;
+  };
+
+  const text = ["openphish", "urlhaus"]
+    .map(sourceText)
+    .join(" \u00B7 ");
+
   $("update-status").textContent = text;
+
   const protectionError = $("protection-error");
+
   if (protectionError) {
     if (!protectionState) {
-      protectionError.textContent = "Protection status is not available yet. Reload the extension to verify applied rules.";
+      protectionError.textContent =
+        "Protection status is not available yet. Reload the extension to verify applied rules.";
       return;
     }
+
     const features = protectionState?.features;
     const unapplied = features && Object.entries(features)
-      .filter(([, state]) => state.enabled && (state.applied === false || state.appliedRules < state.expectedRules))
+      .filter(([, state]) =>
+        state.enabled &&
+        (state.applied === false ||
+          state.appliedRules < state.expectedRules)
+      )
       .map(([name]) => `${name} protection is not fully applied`);
-    const errors = [...(protectionState?.errors || []), ...(unapplied || [])];
-    protectionError.textContent = errors.length ? "Protection could not be fully applied: " + errors.join("; ") : "";
+
+    const errors = [
+      ...(protectionState?.errors || []),
+      ...(unapplied || [])
+    ];
+
+    protectionError.textContent = errors.length
+      ? "Protection could not be fully applied: " + errors.join("; ")
+      : "";
   }
 }
+
 
 for (const k of ["enabled", "ads", "trackers", "phishing", "popupGuard", "popupStrict", "recordActivity", "storeFullUrls"])
   $(k).addEventListener("change", async (e) => {
@@ -71,12 +133,34 @@ for (const k of ["openphish", "urlhaus"])
     await chrome.runtime.sendMessage({ type: "applySettings" }).catch((error) => ({ ok: false, errors: [String(error)] }));
     await renderStatus();
   });
+$("urlhaus-save").addEventListener("click", async () => {
+  const input = $("urlhaus-key");
+  const key = input.value.trim();
+  const status = $("urlhaus-key-status");
+
+  if (!key) {
+    status.textContent = "Paste your URLhaus Auth-Key first.";
+    return;
+  }
+
+  await chrome.storage.local.set({ urlhausAuthKey: key });
+  input.value = "";
+
+  await renderUrlhausKeyStatus();
+  status.textContent = "Auth-Key saved. Select URLhaus and choose Update now.";
+});
+
+$("urlhaus-clear").addEventListener("click", async () => {
+  await chrome.storage.local.remove("urlhausAuthKey");
+  $("urlhaus-key").value = "";
+  await renderUrlhausKeyStatus();
+});
 $("interval").addEventListener("change", async (e) => { s = await saveSettings({ updateIntervalHours: Number(e.target.value) }); });
 $("retentionDays").addEventListener("change", async (e) => { s = await saveSettings({ retentionDays: Number(e.target.value) }); await chrome.runtime.sendMessage({ type: "pruneStats" }); });
 $("maxEvents").addEventListener("change", async (e) => { s = await saveSettings({ maxEvents: Number(e.target.value) }); await chrome.runtime.sendMessage({ type: "pruneStats" }); });
 
 $("update-now").addEventListener("click", async () => {
-  const b = $("update-now"); b.disabled = true; b.textContent = "Updating…";
+  const b = $("update-now"); b.disabled = true; b.textContent = "Updating\u2026";
   const r = await chrome.runtime.sendMessage({ type: "updateNow" }).catch((e) => ({ error: String(e) }));
   b.disabled = false; b.textContent = "Update now";
   await renderStatus();
@@ -113,7 +197,7 @@ $("allow-add").addEventListener("click", async () => {
 });
 
 async function init() {
-  s = await getSettings(); render(); renderStatus();
+  s = await getSettings(); render(); renderStatus(); renderUrlhausKeyStatus();
   for (const [id, file] of [["n-ads", "rules.json"], ["n-trackers", "rules_trackers.json"]])
     fetch(chrome.runtime.getURL(file)).then((r) => r.json()).then((j) => { $(id).textContent = j.length; }).catch(() => {});
   // Deep link from the warning page: #allow=domain pre-fills the false-positive form (never auto-applied).
@@ -122,6 +206,7 @@ async function init() {
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local") return;
     if (c.threatStatus || c.threats || c.protectionState) renderStatus();
+    if (c.urlhausAuthKey) renderUrlhausKeyStatus();
   });
 }
 init();
