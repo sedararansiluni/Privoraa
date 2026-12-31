@@ -3,6 +3,7 @@
 //  - Phishing/malware protection uses dynamic rules that redirect top-level navigations to warning.html.
 import { getSettings, isAllowlisted, hostnameOf } from "./common.js";
 import { BUILTIN_DOMAINS } from "./threats.js";
+import { buildHeuristicNavigationRules } from "./phishing/navigationRules.js";
 
 const dnr = chrome.declarativeNetRequest;
 const DOMAINS_PER_RULE = 1000;
@@ -107,6 +108,16 @@ export async function buildPhishingRules(s, threats) {
       action: { type: "redirect", redirect: { url: chrome.runtime.getURL("warning.html") + "?target=" + encodeURIComponent(u) } },
       condition: { urlFilter: exactUrlFilter(u), resourceTypes: ["main_frame"] } });
   }
+
+  // DNR matches high-confidence brand and IDN lookalikes before the
+  // destination request leaves the browser. The warning page re-verifies
+  // each redirect with the full local phishing scanner.
+  rules.push(...buildHeuristicNavigationRules({
+    startId: id,
+    warningUrl: warn,
+    allowlist: allow
+  }));
+
   return rules;
 }
 

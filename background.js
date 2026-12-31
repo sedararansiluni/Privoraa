@@ -228,13 +228,32 @@ async function handle(msg, sender) {
     case "checkLinks": return s.enabled && s.phishing && s.searchWarnings && Array.isArray(msg.urls) ? checkLinks(msg.urls, s) : { off: true };
     case "scan": { const r = await check(msg.url); if (r.verdict !== "error") await log("manual", r, s); return r; }
     case "warningShown": {
-      // Verified against the local threat index so a crafted link cannot fake a warning or inflate statistics.
-      const info = isWebUrl(msg.url) ? lookup(await getIndex(s.sources), msg.url, s.allowlist) : null;
-      if (!info) return { verified: false };
+      // Re-run the local scanner so feed matches and heuristic redirects are
+      // both verified before the warning is displayed or counted.
+      const result = isWebUrl(msg.url) && s.enabled && s.phishing
+        ? await check(msg.url)
+        : null;
+
+      if (!result || !["malicious", "suspicious"].includes(result.verdict)) {
+        return { verified: false };
+      }
+
+      const info = {
+        category: result.category,
+        label: result.source,
+        reason: result.reason,
+        verdict: result.verdict
+      };
+
       const key = new URL(msg.url).href, last = recentWarnings.get(key) || 0;
       if (Date.now() - last > 10000) {
         recentWarnings.set(key, Date.now());
-        await log("blocked", { verdict: "malicious", url: msg.url, source: info.label, time: Date.now() }, s);
+        await log("blocked", {
+          verdict: result.verdict,
+          url: msg.url,
+          source: info.label,
+          time: Date.now()
+        }, s);
         recordEvent({ t: Date.now(), category: "phishing", status: "Blocked", domain: hostnameOf(msg.url),
           url: sanitizeUrl(msg.url, s.storeFullUrls), reason: `${info.category} · ${info.label}` });
       }

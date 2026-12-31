@@ -61,20 +61,28 @@ const { updateThreats, getIndex, invalidateIndex } = await import("../src/threat
 const rules = await buildPhishingRules(data.settings, data.threats);
 assert.equal(new Set(rules.map((rule) => rule.id)).size, rules.length);
 assert.ok(rules.every((rule) => Number.isInteger(rule.id) && rule.id > 0));
-assert.ok(rules.every((rule) => [1, 2].includes(rule.priority)));
+assert.ok(rules.every((rule) => [1, 2, 3].includes(rule.priority)));
 assert.ok(rules.every((rule) => rule.action.type === "redirect"));
 assert.ok(rules.every((rule) => rule.condition.resourceTypes.includes("main_frame")));
 assert.ok(rules.some((rule) => rule.condition.urlFilter));
+assert.ok(rules.some((rule) => rule.priority === 3 && rule.condition.regexFilter));
 assert.ok(rules.every((rule) => rule.action.redirect.regexSubstitution || rule.action.redirect.url));
+
+const badPatternRule = rules.find((rule) => rule.condition.urlFilter?.includes("bad-pattern"));
+assert.ok(badPatternRule, "the simulated malformed URL rule should be present");
 
 const status = await applySettings();
 assert.equal(status.ok, false);
 assert.equal(status.features.ads.applied, true);
 assert.equal(status.features.trackers.applied, true);
-assert.equal(status.features.phishing.appliedRules, 2);
-assert.equal(status.features.phishing.expectedRules, 3);
-assert.deepEqual([...dynamicRules.keys()], [1, 2]);
-assert.ok(status.errors.some((message) => message.includes("Phishing rule 3, condition.urlFilter") && message.includes("simulated unsupported URL filter")));
+assert.equal(status.features.phishing.expectedRules, rules.length);
+assert.equal(status.features.phishing.appliedRules, rules.length - 1);
+assert.equal(dynamicRules.size, rules.length - 1);
+assert.equal(dynamicRules.has(badPatternRule.id), false);
+assert.ok(status.errors.some((message) =>
+  message.includes(`Phishing rule ${badPatternRule.id}, condition.urlFilter`) &&
+  message.includes("simulated unsupported URL filter")
+));
 assert.equal(data.protectionState.ok, false);
 
 globalThis.fetch = async (url) => url.includes("openphish.com")

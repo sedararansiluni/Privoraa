@@ -1,4 +1,4 @@
-const LOOKALIKE_MAP = {
+export const LOOKALIKE_MAP = {
   "\u0430": "a",
   "\u0435": "e",
   "\u043e": "o",

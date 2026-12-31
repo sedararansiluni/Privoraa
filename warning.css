@@ -10,4 +10,5 @@ dt{color:var(--muted)}dd{margin:0}
 .actions .btn{padding:11px 22px;font-size:15px}
 .fp{margin-top:18px;font-size:13px;color:var(--muted)}
 .panel.unverified{border-color:var(--line);border-top-color:var(--amber)}.panel.unverified .shield{color:var(--amber)}
+.panel.suspicious{border-color:#6c5124;border-top-color:var(--amber)}.panel.suspicious .shield{color:var(--amber)}
 @media (max-width:520px){dl{grid-template-columns:1fr}}
