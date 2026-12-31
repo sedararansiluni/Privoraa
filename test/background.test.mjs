@@ -115,5 +115,25 @@ const unverifiedWarning = await send(
 );
 assert.equal(unverifiedWarning.verified, false);
 
+// The warning page can verify a suspicious heuristic result, not only feed entries.
+const extensionWarningPage = {
+  id: "me",
+  url: "chrome-extension://me/warning.html",
+  tab: { id: 1 }
+};
+const heuristicWarning = await send(
+  { type: "warningShown", url: "https://amaz0n.example/" },
+  extensionWarningPage
+);
+assert.equal(heuristicWarning.verified, true);
+assert.equal(heuristicWarning.info.verdict, "suspicious");
+assert.equal(heuristicWarning.info.label, "Privora address checks");
+
+const unverifiedWarning = await send(
+  { type: "warningShown", url: "https://ordinary.example/" },
+  extensionWarningPage
+);
+assert.equal(unverifiedWarning.verified, false);
+
 console.log("background and rule tests passed");
 process.exit(0);
