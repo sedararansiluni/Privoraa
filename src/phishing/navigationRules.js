@@ -113,36 +113,43 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function getSuffixPattern() {
-  const multiLabel = [...COMMON_MULTI_LABEL_SUFFIXES]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegex);
+const TWO_PART_PUBLIC_SUFFIXES = [
+  "co.uk", "org.uk", "ac.uk", "gov.uk",
+  "com.au", "net.au", "org.au", "edu.au",
+  "co.nz", "org.nz", "govt.nz",
+  "co.jp", "ne.jp",
+  "com.br", "com.cn", "com.hk", "com.sg",
+  "co.in", "firm.in", "net.in", "org.in",
+  "co.za", "org.za",
+  "com.mx", "com.tr", "com.tw", "com.ar",
+  "com.my", "com.ph", "com.id", "com.pl"
+].map(escapeRegex);
 
-  // One final DNS label, or a known common multi-label suffix.
-  // Full Public Suffix List support remains a separate improvement.
-  return "(?:[a-z0-9-]+" +
-    (multiLabel.length ? "|" + multiLabel.join("|") : "") +
-    ")";
-}
+const PUBLIC_SUFFIX_PATTERN =
+  "(?:[a-z0-9-]{2,63}|(?:" +
+  TWO_PART_PUBLIC_SUFFIXES.join("|") +
+  "))";
 
 function makeRule(id, warningUrl, label, prefix, excludedDomains, allowOneSubdomain) {
   const hostPrefix = escapeRegex(prefix);
   const suspiciousLabel = escapeRegex(label);
-  const suffix = getSuffixPattern();
 
-  // Direct variants match a suspicious label followed by one public suffix.
-  // Lure labels may be one subdomain before the registered domain, e.g.
-  // paypal-login.attacker.example. No unbounded repeated groups are used.
-  const suffixPart = allowOneSubdomain
-    ? "(?:\\.[a-z0-9-]+)?\\." + suffix
-    : "\\." + suffix;
+  // Match one ordinary suffix (example.com) or one of the compact,
+  // explicitly listed two-part suffixes (example.co.uk). Lure labels
+  // may additionally appear one label below the registrable domain.
+  const domainTail = allowOneSubdomain
+    ? "(?:[a-z0-9-]{1,63}\\\\.)?" + PUBLIC_SUFFIX_PATTERN
+    : PUBLIC_SUFFIX_PATTERN;
 
-  // Capture the complete original request for the warning page.
+  // Capture the complete original URL for warning.html#<original-url>.
+  // This pattern avoids the large suffix alternation that Chrome's
+  // regex compiler previously rejected with memoryLimitExceeded.
   const regexFilter =
-    "^(https?://" +
+    "^((?:https?://)" +
     hostPrefix +
     suspiciousLabel +
-    suffixPart +
+    "\\\\." +
+    domainTail +
     "(?::[0-9]{1,5})?(?:[/?#].*)?)$";
 
   return {
@@ -151,7 +158,7 @@ function makeRule(id, warningUrl, label, prefix, excludedDomains, allowOneSubdom
     action: {
       type: "redirect",
       redirect: {
-        regexSubstitution: warningUrl + "#\\1"
+        regexSubstitution: warningUrl + "#\\\\1"
       }
     },
     condition: {
