@@ -197,7 +197,7 @@ function makeRule(id, warningUrl, alternatives, suffixPattern, excludedDomains, 
     labelMatch +
     "\\." +
     suffixPattern +
-    "(?::[0-9]{1,5})?)(/.*)$";
+    "(?::[0-9]{1,5})?)(/.*|)$";
 
   return {
     id,
