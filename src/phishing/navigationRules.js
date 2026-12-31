@@ -20,14 +20,11 @@ const LURE_WORDS = [
 
 // We enumerate a few common leading labels instead of using an unbounded
 // subdomain wildcard. This keeps RE2 compilation small and bounded.
-const DIRECT_HOST_PREFIXES = [
-  "", "www.", "login.", "secure.", "account.",
-  "signin.", "verify.", "update.", "my."
-];
-const LURE_HOST_PREFIXES = ["", "www."];
+const DIRECT_HOST_PREFIXES = ["", "www.", "login."];
+const LURE_HOST_PREFIXES = [""];
 
 const DNS_LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
-const MAX_HEURISTIC_REGEX_RULES = 900;
+const MAX_HEURISTIC_REGEX_RULES = 800;
 
 function safeLabel(value) {
   return typeof value === "string" && DNS_LABEL.test(value);
