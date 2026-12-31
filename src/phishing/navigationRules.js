@@ -186,9 +186,10 @@ function escapeRegex(value) {
 
 function makeRule(id, warningUrl, alternatives, suffixPattern, excludedDomains, allowSubdomains) {
   const alternation = alternatives.map(escapeRegex).join("|");
-  const labelMatch = allowSubdomains
-    ? "(?:[a-z0-9-]{1,63}\\.)*(?:" + alternation + ")"
-    : "(?:" + alternation + ")";
+  // Anchor the suspicious label immediately before the suffix. Wildcarded
+  // preceding labels permit real subdomains while the suffix boundary prevents
+  // a typo in a deeper unrelated hostname from matching.
+  const labelMatch = "(?:[a-z0-9-]{1,63}\\.)*(?:" + alternation + ");
 
   const regexFilter =
     "^(https?://)(" +
@@ -231,7 +232,7 @@ export function buildHeuristicNavigationRules({
     ")";
 
   const userAllowlist = allowlist
-    .map(value => String(value).toLowerCase().replace(/^\\.+|\\.+$/g, ""))
+    .map(value => String(value ?? "").toLowerCase().replace(/^\\.+|\\.+$/g, ""))
     .filter(safeLabelOrDomain);
 
   const rules = [];
