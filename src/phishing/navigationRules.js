@@ -123,23 +123,24 @@ function getSuffixPattern() {
     .sort((a, b) => b.length - a.length)
     .map(escapeRegex);
 
-  // Generic one-label suffixes are supported alongside the known
-  // multi-label suffixes (for example, co.uk and com.au).
-  return "(?:[a-z0-9-]{2,63}" +
+  // A generic one-label suffix plus known common multi-label public suffixes.
+  // Keep this list small until the full Public Suffix List is integrated.
+  return "(?:[^./:?#]+" +
     (multiLabel.length ? "|" + multiLabel.join("|") : "") +
     ")";
 }
 
-function makeRule(id, warningUrl, label, excludedDomains) {
+function makeRule(id, warningUrl, label, excludedDomains, includeSubdomains) {
   const escapedLabel = escapeRegex(label);
 
-  // Keep the RE2 pattern intentionally simple. Bounded character classes and
-  // large suffix alternations caused Chrome's 2 KB regex-memory limit to reject
-  // the generated rules. These classes delimit URL authority components only.
-  const hostPattern =
-    "(?:[^./:?#]+\\\\.)*" +
-    escapedLabel +
-    "(?:\\\\.[^./:?#]+)+";
+  // The loose prefix allows www/lookalike-domain subdomains. For direct
+  // brand variants the suspicious label must sit immediately before a
+  // recognized public suffix; it won't match only-deeper labels such as
+  // amaz0n.example.com. Lure labels can also occur in a subdomain.
+  const prefix = "(?:[^./:?#]+\\\\.)*";
+  const hostPattern = includeSubdomains
+    ? prefix + escapedLabel + "(?:\\\\.[^./:?#]+)+"
+    : prefix + escapedLabel + "\\\\." + getSuffixPattern();
 
   const regexFilter =
     "^(https?://)(" +
@@ -178,11 +179,11 @@ export function buildHeuristicNavigationRules({
     const excludedDomains = [...new Set([...officialDomains, ...userAllowlist])];
 
     for (const label of generateDirectLookalikes(brand)) {
-      rules.push(makeRule(id++, warningUrl, label, excludedDomains));
+      rules.push(makeRule(id++, warningUrl, label, excludedDomains, false));
     }
 
     for (const label of generateLureLabels(brand)) {
-      rules.push(makeRule(id++, warningUrl, label, excludedDomains));
+      rules.push(makeRule(id++, warningUrl, label, excludedDomains, true));
     }
   }
 
