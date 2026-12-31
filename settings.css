@@ -8,10 +8,15 @@ main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
 .inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .add{margin-top:10px}.add input[type=text]{flex:1;min-width:180px}
 .check{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
-select,input[type=text]{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
+select,input[type=text],input[type=password]{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
 .msg{min-height:20px;margin-top:8px;font-size:13px;color:var(--amber)}
 .allowlist{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:6px}
 .allowlist li{display:flex;justify-content:space-between;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
 .note{font-size:13px;margin-top:10px}
 dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:420px}
 dialog::backdrop{background:rgba(3,8,18,.7)}.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+
+.urlhaus-key{margin:12px 0;padding:12px;background:var(--bg2);border:1px solid var(--line);border-radius:10px}
+.urlhaus-key-controls{margin-top:10px}
+.urlhaus-key-controls input{flex:1;min-width:220px}
+.urlhaus-key #urlhaus-key-status{margin-top:8px;font-size:13px}

@@ -23,8 +23,18 @@
   <div class="row"><div><strong>Warn before opening dangerous sites</strong><p class="muted">Matches every page you open against the local threat list. Nothing you browse is sent anywhere.</p></div><label class="switch"><input type="checkbox" id="phishing"><span class="track"></span></label></div>
   <h3>Threat intelligence</h3>
   <div class="row"><div><strong>OpenPhish community feed</strong><p class="muted">Phishing URLs · openphish.com</p></div><label class="switch"><input type="checkbox" id="src-openphish"><span class="track"></span></label></div>
-  <div class="row"><div><strong>abuse.ch URLhaus</strong><p class="muted">Malware distribution hosts · current API requires an Auth-Key, which this extension does not configure</p></div><label class="switch"><input type="checkbox" id="src-urlhaus"><span class="track"></span></label></div>
-  <div class="row"><div><strong>Update frequency</strong><p class="muted" id="update-status">Not updated yet.</p></div>
+  <div class="row"><div><strong>abuse.ch URLhaus</strong><p class="muted">Malware distribution hosts · requires an Auth-Key. Configure it below to enable the feed</p></div><label class="switch"><input type="checkbox" id="src-urlhaus"><span class="track"></span></label></div>
+  <div class="urlhaus-key">
+  <strong>URLhaus Auth-Key</strong>
+  <div class="inline urlhaus-key-controls">
+    <input type="password" id="urlhaus-key" placeholder="Paste your Auth-Key" autocomplete="off" spellcheck="false" aria-label="URLhaus Auth-Key">
+    <button class="btn" id="urlhaus-save" type="button">Save key</button>
+    <button class="btn" id="urlhaus-clear" type="button">Remove key</button>
+  </div>
+  <p class="muted" id="urlhaus-key-status" role="status">Checking saved key...</p>
+  <p class="muted note">The key is stored in this browser's extension storage. Do not share it. A backend proxy is recommended before public distribution.</p>
+</div>
+<div class="row"><div><strong>Update frequency</strong><p class="muted" id="update-status">Not updated yet.</p></div>
     <div class="inline"><select id="interval"><option value="6">Every 6 hours</option><option value="12">Every 12 hours</option><option value="24">Daily</option><option value="72">Every 3 days</option></select><button class="btn" id="update-now">Update now</button></div></div>
   <h3>Allowed sites (false positives)</h3>
   <p class="muted">If a trusted site is wrongly blocked, allow it here. Privora will stop checking that domain and its subdomains. Only do this for sites you are sure about.</p>
