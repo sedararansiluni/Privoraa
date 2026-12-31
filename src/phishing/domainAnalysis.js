@@ -1,4 +1,4 @@
-﻿const COMMON_MULTI_LABEL_SUFFIXES = new Set([
+﻿export const COMMON_MULTI_LABEL_SUFFIXES = new Set([
   "co.uk",
   "org.uk",
   "ac.uk",
