@@ -2,9 +2,8 @@ import { BRANDS, detectBrandImpersonation } from "./brandDetection.js";
 import { LOOKALIKE_MAP, analyzeHomograph } from "./homographDetection.js";
 import { COMMON_MULTI_LABEL_SUFFIXES } from "./domainAnalysis.js";
 
-// Keep DNR navigation rules deliberately narrower than manual scanning.
-// A user-initiated scan can evaluate broader typo heuristics in JavaScript;
-// DNR needs compact patterns that Chrome can compile reliably.
+// Navigation DNR rules use compact, anchored patterns. The manual scanner
+// intentionally remains broader than the patterns installed in Chrome.
 const COMMON_SUBSTITUTIONS = {
   o: ["0"],
   l: ["1"],
@@ -13,17 +12,20 @@ const COMMON_SUBSTITUTIONS = {
   m: ["rn"],
   w: ["vv"]
 };
+
 const LURE_WORDS = [
-  "login",
-  "signin",
-  "verify",
-  "secure",
-  "account",
-  "update",
-  "confirm",
-  "wallet",
-  "password"
+  "login", "signin", "verify", "secure", "account",
+  "update", "confirm", "wallet", "password"
 ];
+
+// We enumerate a few common leading labels instead of using an unbounded
+// subdomain wildcard. This keeps RE2 compilation small and bounded.
+const DIRECT_HOST_PREFIXES = [
+  "", "www.", "login.", "secure.", "account.",
+  "signin.", "verify.", "update.", "my."
+];
+const LURE_HOST_PREFIXES = ["", "www."];
+
 const DNS_LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 const MAX_HEURISTIC_REGEX_RULES = 900;
 
@@ -65,13 +67,10 @@ function encodeUnicodeLabel(label) {
 function generateDirectLookalikes(brand) {
   const labels = new Set();
 
-  // Only generate substitutions explicitly recognized by the current
-  // brand detector. Avoid exhaustive one-character mutations: they create
-  // huge rule sets and are better left to the manual scanner.
+  // Only generate character substitutions explicitly supported by the
+  // scanner's normalizer. Exhaustive one-edit typos remain scanner-only.
   for (let index = 0; index < brand.length; index++) {
-    const replacements = COMMON_SUBSTITUTIONS[brand[index]] || [];
-
-    for (const replacement of replacements) {
+    for (const replacement of COMMON_SUBSTITUTIONS[brand[index]] || []) {
       addDetectedLabel(
         brand,
         brand.slice(0, index) + replacement + brand.slice(index + 1),
@@ -101,8 +100,7 @@ function generateDirectLookalikes(brand) {
 }
 
 function generateLureLabels(brand) {
-  // The single-letter "x" brand is too generic for domain-wide navigation
-  // rules. The scanner may still report it during a manual check.
+  // The single-letter "x" brand is too generic for domain-wide navigation rules.
   if (brand.length < 3) return [];
 
   const labels = new Set();
@@ -123,29 +121,32 @@ function getSuffixPattern() {
     .sort((a, b) => b.length - a.length)
     .map(escapeRegex);
 
-  // A generic one-label suffix plus known common multi-label public suffixes.
-  // Keep this list small until the full Public Suffix List is integrated.
-  return "(?:[^./:?#]+" +
+  // One final DNS label, or a known common multi-label suffix.
+  // Full Public Suffix List support remains a separate improvement.
+  return "(?:[a-z0-9-]+" +
     (multiLabel.length ? "|" + multiLabel.join("|") : "") +
     ")";
 }
 
-function makeRule(id, warningUrl, label, excludedDomains, includeSubdomains) {
-  const escapedLabel = escapeRegex(label);
+function makeRule(id, warningUrl, label, prefix, excludedDomains, allowOneSubdomain) {
+  const hostPrefix = escapeRegex(prefix);
+  const suspiciousLabel = escapeRegex(label);
+  const suffix = getSuffixPattern();
 
-  // The loose prefix allows www/lookalike-domain subdomains. For direct
-  // brand variants the suspicious label must sit immediately before a
-  // recognized public suffix; it won't match only-deeper labels such as
-  // amaz0n.example.com. Lure labels can also occur in a subdomain.
-  const prefix = "(?:[^./:?#]+\\.)*";
-  const hostPattern = includeSubdomains
-    ? prefix + escapedLabel + "(?:\\.[^./:?#]+)+"
-    : prefix + escapedLabel + "\\." + getSuffixPattern();
+  // Direct variants match a suspicious label followed by one public suffix.
+  // Lure labels may be one subdomain before the registered domain, e.g.
+  // paypal-login.attacker.example. No unbounded repeated groups are used.
+  const suffixPart = allowOneSubdomain
+    ? "(?:\\.[a-z0-9-]+)?\\." + suffix
+    : "\\." + suffix;
 
+  // Capture the complete original request for the warning page.
   const regexFilter =
-    "^(https?://)(" +
-    hostPattern +
-    ")([/?#].*)?$";
+    "^(https?://" +
+    hostPrefix +
+    suspiciousLabel +
+    suffixPart +
+    "(?::[0-9]{1,5})?(?:[/?#].*)?)$";
 
   return {
     id,
@@ -153,7 +154,7 @@ function makeRule(id, warningUrl, label, excludedDomains, includeSubdomains) {
     action: {
       type: "redirect",
       redirect: {
-        regexSubstitution: warningUrl + "#\\1\\2\\3"
+        regexSubstitution: warningUrl + "#\\\\1"
       }
     },
     condition: {
@@ -171,7 +172,10 @@ export function buildHeuristicNavigationRules({
 } = {}) {
   if (!warningUrl) throw new Error("A warning page URL is required.");
 
-  const userAllowlist = [...new Set(allowlist.map(normaliseDomain).filter(safeDomain))];
+  const userAllowlist = [
+    ...new Set(allowlist.map(normaliseDomain).filter(safeDomain))
+  ];
+
   const rules = [];
   let id = startId;
 
@@ -179,11 +183,19 @@ export function buildHeuristicNavigationRules({
     const excludedDomains = [...new Set([...officialDomains, ...userAllowlist])];
 
     for (const label of generateDirectLookalikes(brand)) {
-      rules.push(makeRule(id++, warningUrl, label, excludedDomains, false));
+      for (const prefix of DIRECT_HOST_PREFIXES) {
+        rules.push(
+          makeRule(id++, warningUrl, label, prefix, excludedDomains, false)
+        );
+      }
     }
 
     for (const label of generateLureLabels(brand)) {
-      rules.push(makeRule(id++, warningUrl, label, excludedDomains, true));
+      for (const prefix of LURE_HOST_PREFIXES) {
+        rules.push(
+          makeRule(id++, warningUrl, label, prefix, excludedDomains, true)
+        );
+      }
     }
   }
 
