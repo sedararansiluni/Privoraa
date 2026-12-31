@@ -137,10 +137,10 @@ function makeRule(id, warningUrl, label, excludedDomains, includeSubdomains) {
   // brand variants the suspicious label must sit immediately before a
   // recognized public suffix; it won't match only-deeper labels such as
   // amaz0n.example.com. Lure labels can also occur in a subdomain.
-  const prefix = "(?:[^./:?#]+\\\\.)*";
+  const prefix = "(?:[^./:?#]+\\.)*";
   const hostPattern = includeSubdomains
-    ? prefix + escapedLabel + "(?:\\\\.[^./:?#]+)+"
-    : prefix + escapedLabel + "\\\\." + getSuffixPattern();
+    ? prefix + escapedLabel + "(?:\\.[^./:?#]+)+"
+    : prefix + escapedLabel + "\\." + getSuffixPattern();
 
   const regexFilter =
     "^(https?://)(" +
@@ -153,7 +153,7 @@ function makeRule(id, warningUrl, label, excludedDomains, includeSubdomains) {
     action: {
       type: "redirect",
       redirect: {
-        regexSubstitution: warningUrl + "#\\\\1\\\\2\\\\3"
+        regexSubstitution: warningUrl + "#\\1\\2\\3"
       }
     },
     condition: {
