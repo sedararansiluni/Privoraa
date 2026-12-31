@@ -189,7 +189,8 @@ function makeRule(id, warningUrl, alternatives, suffixPattern, excludedDomains, 
   // Anchor the suspicious label immediately before the suffix. Wildcarded
   // preceding labels permit real subdomains while the suffix boundary prevents
   // a typo in a deeper unrelated hostname from matching.
-  const labelMatch = "(?:[a-z0-9-]{1,63}\\.)*(?:" + alternation + ");
+  // The recognized suffix anchors the variant as the registrable label.
+  const labelMatch = "(?:[a-z0-9-]{1,63}\\\\.)*(?:" + alternation + ")";
 
   const regexFilter =
     "^(https?://)(" +
@@ -232,7 +233,12 @@ export function buildHeuristicNavigationRules({
     ")";
 
   const userAllowlist = allowlist
-    .map(value => String(value ?? "").toLowerCase().replace(/^\\.+|\\.+$/g, ""))
+    .map(value => {
+      let domain = String(value ?? "").toLowerCase();
+      if (domain.startsWith(".")) domain = domain.slice(1);
+      if (domain.endsWith(".")) domain = domain.slice(0, -1);
+      return domain;
+    })
     .filter(safeLabelOrDomain);
 
   const rules = [];
