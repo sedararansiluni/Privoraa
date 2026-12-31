@@ -138,7 +138,7 @@ function makeRule(id, warningUrl, label, prefix, excludedDomains, allowOneSubdom
   // explicitly listed two-part suffixes (example.co.uk). Lure labels
   // may additionally appear one label below the registrable domain.
   const domainTail = allowOneSubdomain
-    ? "(?:[a-z0-9-]{1,63}\\\\.)?" + PUBLIC_SUFFIX_PATTERN
+    ? "(?:[a-z0-9-]{1,63}\\.)?" + PUBLIC_SUFFIX_PATTERN
     : PUBLIC_SUFFIX_PATTERN;
 
   // Capture the complete original URL for warning.html#<original-url>.
@@ -148,7 +148,7 @@ function makeRule(id, warningUrl, label, prefix, excludedDomains, allowOneSubdom
     "^((?:https?://)" +
     hostPrefix +
     suspiciousLabel +
-    "\\\\." +
+    "\\." +
     domainTail +
     "(?::[0-9]{1,5})?(?:[/?#].*)?)$";
 
