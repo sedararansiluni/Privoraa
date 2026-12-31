@@ -1,7 +1,7 @@
 ﻿
 import { registrableDomain } from "./domainAnalysis.js";
 
-export const BRANDS = {
+export export const BRANDS = {
   amazon: ["amazon.com", "amazon.co.uk"],
   paypal: ["paypal.com"],
   google: ["google.com"],
